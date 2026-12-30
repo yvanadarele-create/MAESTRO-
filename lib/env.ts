@@ -37,6 +37,15 @@ export const env = {
     const clientId = process.env.GOOGLE_CLIENT_ID ?? "", clientSecret = process.env.GOOGLE_CLIENT_SECRET ?? "";
     return { ready: Boolean(clientId && clientSecret), clientId, clientSecret };
   },
+  /** Uses the same Google client as sign-in. The API key is public: Google's file window needs it in the browser. */
+  get drive() {
+    const apiKey = process.env.GOOGLE_API_KEY ?? "";
+    return {
+      ready: Boolean(this.google.ready && apiKey), apiKey,
+      appId: this.google.clientId.split("-")[0], // a client id starts with its Google Cloud project's number
+      oauthUrl: process.env.GOOGLE_OAUTH_URL || "https://oauth2.googleapis.com", apiUrl: process.env.GOOGLE_DRIVE_URL || "https://www.googleapis.com",
+    };
+  },
   /** The site key is public and only given out when the secret is set too. */
   get turnstile() {
     const secret = process.env.TURNSTILE_SECRET_KEY ?? "";

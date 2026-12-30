@@ -23,6 +23,7 @@ export const kindOf = (name: string): Kind | null => {
   const ext = name.toLowerCase().split(".").pop() ?? "";
   return Object.hasOwn(kinds, ext) ? (ext as Kind) : null;
 };
+export const kindOfMime = (mime: string) => (Object.keys(kinds) as Kind[]).find((k) => kinds[k] === mime) ?? null;
 export const mimeOf = (kind: Kind) => kinds[kind];
 
 /** The first bytes must match the extension, so a renamed file is refused. */

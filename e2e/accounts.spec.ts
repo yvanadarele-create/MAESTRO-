@@ -168,3 +168,77 @@ test("Google sign-in goes to Google with the right return address", async ({ pag
   await expect(page).toHaveURL(/\/signin\?error=/);
   await expect(page.getByRole("alert").filter({ hasText: "Google sign-in didn't work" })).toBeVisible();
 });
+
+test("files from Google Drive are brought in, kept up to date and removed", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) problems.push(m.text()); });
+  await cloudflare(page);
+  await page.goto("/signin");
+  await ready(page);
+  await page.getByLabel("Email").fill("leo@example.com");
+  await page.getByLabel("Password").fill("a brand new password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/app/);
+
+  // Google's sign-in page: answers with whatever code the test wants.
+  let code = "code=unticked", asked = new URL("http://x");
+  await page.route("https://accounts.google.com/**", (r) => {
+    asked = new URL(r.request().url());
+    return r.fulfill({ status: 302, headers: { location: `${asked.searchParams.get("redirect_uri")}?state=${asked.searchParams.get("state")}&${code}` } });
+  });
+  // Google's file window: picks both files at once.
+  await page.route("https://apis.google.com/js/api.js", (r) => r.fulfill({ contentType: "text/javascript", body: `
+    const chain = () => new Proxy(function () {}, { get: (_, k) => k === "build" ? () => ({ setVisible: () => window.answer({ action: "picked", docs: [{ id: "site-notes-1", name: "Site notes.txt" }, { id: "video-1", name: "Tour.mp4" }] }) }) : (...a) => { (window.said ??= {})[k] = a[0]; if (k === "setCallback") window.answer = a[0]; return window.builder; }, construct: () => window.builder });
+    window.builder = chain();
+    window.gapi = { load: (_, o) => { window.google = { picker: { DocsView: chain(), PickerBuilder: chain(), ViewId: {}, DocsViewMode: {}, Feature: {}, Action: { PICKED: "picked", CANCEL: "cancel" } } }; o.callback(); } };` }));
+
+  await page.getByRole("link", { name: "Connections" }).click();
+  await expect(page.getByRole("link", { name: /Google Drive.*Connect/ })).toBeVisible();
+  await shot(page, "connections-drive");
+  await page.getByRole("link", { name: /Google Drive/ }).click();
+  await shot(page, "drive-start");
+  await page.getByRole("button", { name: "Connect Google Drive" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "access wasn't allowed" })).toBeVisible();
+  expect(asked.searchParams.get("scope")).toBe("https://www.googleapis.com/auth/drive.file");
+  await page.goto("/api/connections/google/callback?code=good&state=forged");
+  await expect(page.getByRole("button", { name: "Connect Google Drive" })).toBeVisible();
+
+  code = "code=good";
+  await page.getByRole("button", { name: "Connect Google Drive" }).click();
+  await expect(page.getByText("Connected as leo.drive@example.com")).toBeVisible();
+  await page.getByLabel("Visible to").selectOption("private");
+  await page.getByRole("button", { name: "Choose files" }).click();
+  const uploads = page.locator(".uploads li");
+  await expect(uploads.filter({ hasText: "Site notes.txt" })).toContainText("Ready");
+  await expect(uploads.filter({ hasText: "Tour.mp4" })).toContainText("isn't supported");
+  expect(await page.evaluate(() => ["setOAuthToken", "setDeveloperKey", "setAppId"].map((k) => (window as unknown as { said: Record<string, string> }).said[k]))).toEqual(["short", "test-google-key", "test"]);
+  const file = page.getByRole("link", { name: "Site notes.txt" });
+  await expect(file).toBeVisible();
+  await expect(page.getByLabel("Who can see Site notes.txt")).toHaveValue("private");
+  await shot(page, "drive-files");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await shot(page, "drive-phone");
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  const change = (data: object) => page.request.post("http://127.0.0.1:4011/drive-test", { data: { id: "site-notes-1", ...data } });
+  const read = async () => (await page.request.get((await file.getAttribute("href"))!)).text();
+  await page.getByRole("button", { name: "Check for changes" }).click();
+  await expect(page.getByText("Nothing new to bring in.")).toBeVisible();
+  await change({ md5Checksum: "a2", text: "The crane inspection moved to Friday." });
+  await page.getByRole("button", { name: "Check for changes" }).click();
+  await expect(page.getByText("1 file was updated.")).toBeVisible();
+  expect(await read()).toContain("Friday");
+  await change({ trashed: true });
+  await page.getByRole("button", { name: "Check for changes" }).click();
+  await expect(page.getByText("This file is in the trash in Drive. This is the last copy MAESTRO has.")).toBeVisible();
+  expect(await read()).toContain("Friday");
+
+  await page.getByRole("button", { name: "Disconnect Google Drive" }).click();
+  await shot(page, "drive-disconnect");
+  await page.getByRole("button", { name: "Disconnect and delete the file" }).click();
+  await expect(page.getByRole("button", { name: "Connect Google Drive" })).toBeVisible();
+  await expect(file).toHaveCount(0);
+  expect((await (await page.request.get("http://127.0.0.1:4011/drive-test")).json()).revoked).toBe(1);
+  expect(problems).toEqual([]);
+});

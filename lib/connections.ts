@@ -1,10 +1,10 @@
 /**
- * The connection catalogue. Every entry is a plan until its code exists: "status" may only
- * become something else together with a working, tested integration.
+ * The connection catalogue. Google Drive works once its keys are set (env.drive.ready), and the pages
+ * then show it as available. Every other entry is a plan until its code exists.
  */
-export type Connection = { name: string; enables: string; sees: string; does: string; permission: string; status: "planned" };
+export type Connection = { name: string; enables: string; sees: string; does: string; permission: string };
 
-const planned = (name: string, enables: string, sees: string, does: string, permission: string): Connection => ({ name, enables, sees, does, permission, status: "planned" });
+const planned = (name: string, enables: string, sees: string, does: string, permission: string): Connection => ({ name, enables, sees, does, permission });
 
 export const connections: { category: string; tools: Connection[] }[] = [
   { category: "Files", tools: [

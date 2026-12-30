@@ -1,7 +1,8 @@
 "use server";
 
 import { APIError } from "better-auth/api";
-import { headers } from "next/headers";
+import { randomBytes } from "node:crypto";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -11,7 +12,8 @@ import { auth } from "@/lib/auth";
 import { deleteConversation } from "@/lib/conversations";
 import { allow, asMember, pool } from "@/lib/db";
 import { emailSignupCode, signupCodeOk, spendSignupCode } from "@/lib/codes";
-import { deleteDocument, setVisibility } from "@/lib/documents";
+import { deleteDocument, setVisibility, UploadError } from "@/lib/documents";
+import { accessToken, consentUrl, disconnect, syncDrive } from "@/lib/drive";
 import { trySendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { isHuman } from "@/lib/human";
@@ -292,4 +294,52 @@ export async function removeConversation(id: string) {
   await deleteConversation(member, id);
   revalidatePath("/app", "layout"); // the list of chats sits in the shared layout
   redirect("/app");
+}
+
+export async function connectDrive() {
+  if (!(await getMember())) redirect("/signin");
+  if (!env.drive.ready) redirect("/app/connections");
+  const state = randomBytes(24).toString("base64url");
+  (await cookies()).set("drive_state", state, { httpOnly: true, sameSite: "lax", secure: env.appUrl.startsWith("https:"), path: "/api/connections/google", maxAge: 600 });
+  redirect(consentUrl(state));
+}
+
+export async function disconnectDrive(deleteFiles: boolean) {
+  const member = await getMember();
+  if (!member) redirect("/signin");
+  await disconnect(member, deleteFiles === true);
+  refresh();
+}
+
+/** What Google's file window needs. The key opens only files this person has already picked, and lasts an hour at most. */
+export async function driveWindow(): Promise<{ error: string } | { token: string; apiKey: string; appId: string }> {
+  const member = await getMember();
+  if (!member || !env.drive.ready) return { error: SIGNED_OUT.error! };
+  try {
+    return { token: await accessToken(member), apiKey: env.drive.apiKey, appId: env.drive.appId };
+  } catch (err) {
+    refresh();
+    return { error: driveProblem(err) };
+  }
+}
+
+export async function checkDrive(): Promise<string> {
+  const member = await getMember();
+  if (!member) return SIGNED_OUT.error!;
+  if (!(await allow(`drive-check:${member.userId}`, 10, 3600))) return "You have checked several times this hour. MAESTRO also checks by itself while you use it.";
+  try {
+    const { updated, problems } = await syncDrive(member, true);
+    const news = updated ? `${updated} ${updated === 1 ? "file was" : "files were"} updated.` : "Nothing new to bring in.";
+    return problems ? `${news} ${problems} couldn't be updated. The reason is next to each one.` : news;
+  } catch (err) {
+    return driveProblem(err);
+  } finally {
+    refresh();
+  }
+}
+
+function driveProblem(err: unknown): string {
+  if (err instanceof UploadError) return err.message;
+  console.error("Google Drive failed", err);
+  return "Google Drive didn't answer. Try again in a few minutes.";
 }

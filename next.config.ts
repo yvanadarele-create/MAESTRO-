@@ -3,14 +3,14 @@ import type { NextConfig } from "next";
 // Scripts may come only from this site and from Cloudflare's bot check. Next.js needs inline scripts.
 const cloudflare = "https://challenges.cloudflare.com";
 const dev = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
-const policy = [
+const policy = (scripts = "", frames = "") => [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${cloudflare}${dev}`,
+  `script-src 'self' 'unsafe-inline' ${cloudflare}${scripts}${dev}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
-  `frame-src 'self' ${cloudflare}`,
+  `frame-src 'self' ${cloudflare}${frames}`,
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -24,12 +24,16 @@ const config: NextConfig = {
     return [{
       source: "/:path*",
       headers: [
-        { key: "content-security-policy", value: policy },
+        { key: "content-security-policy", value: policy() },
         { key: "x-content-type-options", value: "nosniff" },
         { key: "referrer-policy", value: "strict-origin-when-cross-origin" },
         { key: "strict-transport-security", value: "max-age=31536000" },
         { key: "permissions-policy", value: "camera=(), microphone=(), geolocation=()" },
       ],
+    }, {
+      // The one page that opens Google's own file window.
+      source: "/app/connections/drive",
+      headers: [{ key: "content-security-policy", value: policy(" https://apis.google.com", " https://docs.google.com") }],
     }];
   },
 };

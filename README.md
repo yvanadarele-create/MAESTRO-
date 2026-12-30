@@ -12,9 +12,10 @@ An AI workspace for a company's own documents. People ask in plain words and get
 - Company accounts, invitations by email or link, and three roles: owner, admin, member
 - Upload of PDF, Word, Excel, PowerPoint, CSV, text and images, with a choice of who can see each file
 - Chat that searches those documents, cites its sources and saves reports as Word files
+- Google Drive, once its keys are set: people pick files in Google's window, and MAESTRO copies them and keeps the copies up to date
 - A log of what people and MAESTRO did
 
-**Not built yet:** connections to other applications (the Connections page lists what is planned), billing, and a page for reading messages from the website form.
+**Not built yet:** connections to applications other than Google Drive (the Connections page lists what is planned), billing, and a page for reading messages from the website form.
 
 ## Run it on your computer
 
@@ -43,7 +44,18 @@ Each one is off until its values are set on the web service in Render, under **E
 | Sign-up codes, password reset, emailed invitations | `BREVO_API_KEY`, `EMAIL_FROM` | Brevo: create an API key. `EMAIL_FROM` is a sender verified there. If Brevo limits keys to known addresses, allow Render's. |
 | An email to you for each message from the website form | `NOTIFY_EMAIL` | Your own address |
 | "Continue with Google" | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud console: an OAuth client of type Web application, with the return address `https://<your site>/api/auth/callback/google` |
+| Google Drive | `GOOGLE_API_KEY`, and the two Google values above | See below |
 | Bot check on the public forms | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare dashboard: Turnstile, a Managed widget for your site's address |
+
+For Google Drive, in the same Google Cloud project as "Continue with Google":
+
+1. Enable the **Google Drive API** and the **Google Picker API**.
+2. Add a second return address to the OAuth client: `https://<your site>/api/connections/google/callback`.
+3. Under **Data access**, add the scope `https://www.googleapis.com/auth/drive.file`. It covers only files people pick, and Google lists it as non-sensitive.
+4. Under **Audience**, press **Publish app**. While the app is in testing, only listed test users can connect, and Google ends each connection after 7 days.
+5. Create an API key as `GOOGLE_API_KEY`. Browsers see this key, so restrict it to the Google Picker API and to the websites `https://<your site>/*` and `https://docs.google.com/*`.
+
+Keep `BETTER_AUTH_SECRET` unchanged: it also encrypts these connections, and people would have to connect again.
 
 Email goes through Brevo's web API because Render's free plan blocks mail ports. Anyone can sign up, so `DAILY_TOTAL_LIMIT` (1,000 by default) caps the AI messages of all companies together.
 

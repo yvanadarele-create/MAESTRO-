@@ -149,6 +149,7 @@ textarea.input { min-height: 7rem; resize: vertical; }
 .drop.over { border-color: var(--accent); background: var(--lift); }
 .drop-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .8rem; }
 .drop select, .rows select { min-height: 36px; padding: .25rem .5rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--paper); font-size: .9rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin-top: 1rem; }
 .uploads { display: grid; gap: .4rem; margin: 1rem 0 0; padding: 0; list-style: none; font-size: .92rem; }
 .uploads li { display: flex; gap: .5rem; flex-wrap: wrap; }
 .uploads b { font-weight: 550; }
@@ -166,13 +167,16 @@ textarea.input { min-height: 7rem; resize: vertical; }
 
 .tools { display: grid; gap: 2.2rem; }
 .tools h2 { font-size: 1.05rem; margin-bottom: .6rem; }
-.tools summary { display: flex; align-items: center; gap: 1rem; min-height: 52px; padding: .5rem 0; cursor: pointer; list-style: none; }
+.tools summary, .tools .tool { display: flex; align-items: center; gap: 1rem; min-height: 52px; padding: .5rem 0; cursor: pointer; list-style: none; }
 .tools summary::-webkit-details-marker { display: none; }
 .tools details { border-bottom: 1px solid var(--line); }
-.tools details:first-of-type { border-top: 1px solid var(--line); }
-.tools summary strong { font-weight: 550; min-width: 14.5rem; }
-.tools summary span:nth-child(2) { flex: 1; color: var(--ink-soft); font-size: .92rem; }
-.tools summary svg { color: var(--ink-soft); transition: transform .15s; }
+.tools .tool { border-block: 1px solid var(--line); text-decoration: none; color: inherit; }
+.tools .tool:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.tools .tool + details { border-top: 0; }
+.tools details:first-of-type:not(.tool + details) { border-top: 1px solid var(--line); }
+.tools :is(summary, .tool) strong { font-weight: 550; min-width: 14.5rem; }
+.tools :is(summary, .tool) span:nth-child(2) { flex: 1; color: var(--ink-soft); font-size: .92rem; }
+.tools :is(summary, .tool) svg { color: var(--ink-soft); transition: transform .15s; }
 .tools details[open] summary svg { transform: rotate(180deg); }
 .tools dl { display: grid; grid-template-columns: 14.5rem 1fr; gap: .5rem 1rem; margin: 0; padding: .3rem 0 1.2rem; font-size: .92rem; }
 .tools dt { color: var(--ink-soft); }
@@ -259,9 +263,9 @@ a.chip:hover { border-color: var(--accent); }
   .page { padding: 1.6rem 1.1rem 4rem; }
   .rows > li { flex-wrap: wrap; gap: .5rem .8rem; }
   .rows .what { flex-basis: 100%; }
-  .tools summary { flex-wrap: wrap; gap: .1rem 1rem; padding: .7rem 0; }
-  .tools summary strong { flex: 1; min-width: 0; }
-  .tools summary span:nth-child(2) { order: 5; flex-basis: 100%; }
+  .tools summary, .tools .tool { flex-wrap: wrap; gap: .1rem 1rem; padding: .7rem 0; }
+  .tools :is(summary, .tool) strong { flex: 1; min-width: 0; }
+  .tools :is(summary, .tool) span:nth-child(2) { order: 5; flex-basis: 100%; }
   .tools dl { grid-template-columns: 1fr; gap: .1rem; }
   .tools dd { margin-bottom: .6rem; }
 }

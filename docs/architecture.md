@@ -32,6 +32,8 @@ Browser ── pages and server actions ─┐
 
 **Accounts use Better Auth, without its public routes.** All sign-up goes through `app/actions.ts`, which applies the limits and the bot check first.
 
+**Google Drive sees only picked files.** The connection asks for the `drive.file` permission, so Google itself limits MAESTRO to files a person picks in Google's window. Each connection belongs to one person: not even the company's owner can use it. The lasting key is encrypted with a key derived from `BETTER_AUTH_SECRET`. Files are copied, because search and citations need the text here, and the person chooses who may read each copy. Changes are looked for when that person uses MAESTRO, at most every 15 minutes, because the free plan runs nothing while nobody is here. Only the page that opens Google's window may load Google's script.
+
 ## Safeguards against misleading documents
 
 Text in a document can contain instructions. The assistant is told to treat documents as information. More importantly, its tools can only read what the person may read, and save a private report. It cannot send, delete or change anything. Pictures in answers are never loaded, because an image address could carry data out.
@@ -40,7 +42,8 @@ Before adding a tool that changes something outside MAESTRO, add a confirmation 
 
 ## Known limits
 
-- Email addresses are not verified, and there is no password reset. Both need an email provider.
+- Until the email keys are set, addresses are not verified and there is no password reset.
+- Copies from Drive are updated only while the person who added them uses MAESTRO.
 - Files are read during the upload request. Very large files take memory; raise the Render plan if uploads fail.
 - Scans are limited to 40 pages, and all files to 20 MB.
 - The limit on messages per day counts messages, not cost. Set a spend limit in the Anthropic console too.
