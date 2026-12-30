@@ -11,7 +11,7 @@ import { upload } from "@/lib/upload-client";
 
 type Progress = { key: number; name: string; state: "reading" | "done" | "failed"; note?: string };
 
-function options(admin: boolean, withPrivate = true) {
+export function options(admin: boolean, withPrivate = true) {
   return (Object.keys(visibilityLabel) as Visibility[])
     .filter((v) => (v !== "admins" || admin) && (v !== "private" || withPrivate))
     .map((v) => <option key={v} value={v}>{visibilityLabel[v]}</option>);
@@ -19,12 +19,14 @@ function options(admin: boolean, withPrivate = true) {
 
 export function Uploader({ admin }: { admin: boolean }) {
   const router = useRouter();
-  const [visibility, setVisibility] = useState<Visibility>("company");
+  // Read from the page itself: a choice made before the page finishes loading never reaches React's state.
+  const audience = useRef<HTMLSelectElement>(null);
   const [items, setItems] = useState<Progress[]>([]);
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
 
   async function add(files: File[]) {
+    const visibility = audience.current!.value as Visibility;
     const queue = files.map((file) => ({ file, key: Math.random() }));
     setItems((old) => [...old.filter((i) => i.state === "reading"), ...queue.map(({ file, key }) => ({ key, name: file.name, state: "reading" as const }))]);
     // One at a time, so a folder of large files doesn't overload the server.
@@ -47,7 +49,7 @@ export function Uploader({ admin }: { admin: boolean }) {
         onDrop={(e) => { e.preventDefault(); setOver(false); void add([...e.dataTransfer.files]); }}>
         <div className="drop-row">
           <button className="btn" onClick={() => picker.current?.click()}><Upload size={17} />Add documents</button>
-          <label>Visible to <select value={visibility} onChange={(e) => setVisibility(e.target.value as Visibility)}>{options(admin)}</select></label>
+          <label>Visible to <select ref={audience} defaultValue="company">{options(admin)}</select></label>
         </div>
         <p className="hint">Or drop files here. {ACCEPT_TEXT}.</p>
         <input ref={picker} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { void add([...(e.target.files ?? [])]); e.target.value = ""; }} />
@@ -79,8 +81,10 @@ export function DocumentRow({ doc, admin }: { doc: Doc; admin: boolean }) {
       <div className="what">
         <a href={`/api/documents/${doc.id}`} target="_blank" rel="noreferrer">{doc.name}</a>
         {doc.origin === "maestro" && <> <b className="tag">Written by MAESTRO</b></>}
+        {doc.origin === "drive" && <> <b className="tag">Google Drive</b></>}
         <span>{doc.uploadedBy ?? "Former member"}, <When date={doc.createdAt} />{doc.status === "processing" && ", still being read"}</span>
         {doc.status === "failed" && <span className="bad">{doc.error}</span>}
+        {doc.sourceError && <span className="bad">{doc.sourceError}</span>}
         {error && <span className="bad" role="alert">{error}</span>}
       </div>
       {asking ? (

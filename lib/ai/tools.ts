@@ -70,7 +70,7 @@ export async function runTool(turn: Turn, name: string, input: unknown): Promise
     case "list_documents": {
       const docs = await listDocuments(turn.who, 200);
       const lines = docs.map((d) =>
-        [d.id, d.name, d.createdAt.toISOString().slice(0, 10), visibilityLabel[d.visibility], d.origin === "maestro" ? "draft by MAESTRO" : "uploaded", d.status === "ready" ? "readable" : `not readable (${d.error ?? "still being read"})`].join(" | "),
+        [d.id, d.name, d.createdAt.toISOString().slice(0, 10), visibilityLabel[d.visibility], d.origin === "maestro" ? "draft by MAESTRO" : d.origin === "drive" ? "Google Drive" : "uploaded", d.status === "ready" ? "readable" : `not readable (${d.error ?? "still being read"})`].join(" | "),
       );
       return {
         step: "Looked through the document list",

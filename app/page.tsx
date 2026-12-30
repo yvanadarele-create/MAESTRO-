@@ -56,7 +56,7 @@ export default function Landing() {
           <section className="step" id="how">
             <div>
               <h2>It settles into the company you already run.</h2>
-              <p>Keep the software you have. Uploading files works today, and connections to your apps come next.</p>
+              <p>Keep the software you have. {env.drive.ready ? "Upload files or bring them in from Google Drive today. More connections come next." : "Uploading files works today, and connections to your apps come next."}</p>
             </div>
           </section>
           <section className="step">
@@ -95,7 +95,7 @@ export default function Landing() {
         <section id="connections" className="works wrap">
           <div className="split" data-in>
             <h2>Keep the tools you have.</h2>
-            <p>MAESTRO will sit on top of your software and replace none of it. These are the connections we plan to build. None is live yet, and we will only call one connected when it truly is.</p>
+            <p>MAESTRO will sit on top of your software and replace none of it. {env.drive.ready ? "Google Drive works today. The others are planned, and we will only call one connected when it truly is." : "These are the connections we plan to build. None is live yet, and we will only call one connected when it truly is."}</p>
           </div>
           <Lantern>
             <ul>{connections.flatMap(({ tools }) => tools).map((t) => <li key={t.name}>{t.name}</li>)}</ul>

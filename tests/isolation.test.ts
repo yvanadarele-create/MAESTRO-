@@ -42,9 +42,10 @@ test("files can't be downloaded, shared or deleted without permission", async ()
 });
 
 test("a query that forgets its company filter still returns nothing from another company", async () => {
-  const tables = ["organization", "membership", "document", "document_file", "chunk", "conversation", "message", "activity", "usage_day", "invitation"];
+  const tables = ["organization", "membership", "document", "document_file", "chunk", "conversation", "message", "activity", "usage_day", "invitation", "connection"];
   await takeMessage(a, 10);
   await createInvite(a, "x@example.com", "member");
+  await asMember(a, (db) => db.query("insert into connection (org_id, user_id, provider, account, secret) values ($1, $2, 'google-drive', 'a@example.com', 'x')", [a.orgId, a.userId]));
   const chat = await addQuestion(a, null, "Hi", []);
   await addAnswer(a, chat!.id, { content: "Hello", sources: [], files: [], steps: [] });
   for (const table of tables) {

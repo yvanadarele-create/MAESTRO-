@@ -3,19 +3,21 @@ import { record } from "./activity";
 import { readFileWithAi } from "./ai/read-file";
 import { asMember, type Db, type Who } from "./db";
 import { ReadError, readSections, type Section } from "./extract";
-import { kindOf, looksLike, MAX_FILE_BYTES, mimeOf, type Visibility } from "./files";
+import { kindOf, looksLike, MAX_FILE_BYTES, mimeOf, type Kind, type Visibility } from "./files";
 import { isAdmin } from "./session";
 
+export type Origin = "upload" | "maestro" | "drive";
 export type Doc = {
-  id: string; name: string; mime: string; size: number; visibility: Visibility; origin: "upload" | "maestro";
+  id: string; name: string; mime: string; size: number; visibility: Visibility; origin: Origin;
   status: "processing" | "ready" | "failed"; error: string | null; createdAt: Date; uploadedBy: string | null; mine: boolean;
+  sourceError: string | null;
 };
 
 /** A reading that never finished, for example because the server restarted, counts as failed. */
 const columns = `d.id, d.name, d.mime, d.size, d.visibility, d.origin, d.created_at as "createdAt",
   case when d.status = 'processing' and d.created_at < now() - interval '15 minutes' then 'failed' else d.status end as status,
   coalesce(d.error, case when d.status = 'processing' and d.created_at < now() - interval '15 minutes' then 'Reading was interrupted. Delete it and upload it again.' end) as error,
-  u.name as "uploadedBy", d.uploaded_by = ctx_user() as mine`;
+  u.name as "uploadedBy", d.uploaded_by = ctx_user() as mine, d.source_error as "sourceError"`;
 
 export async function listDocuments(who: Who, limit = 500): Promise<Doc[]> {
   return asMember(who, async (db) =>
@@ -29,30 +31,64 @@ async function getDocument(db: Db, id: string): Promise<Doc> {
 
 export class UploadError extends Error {}
 
-export async function addUpload(who: Who, file: File, visibility: Visibility): Promise<Doc> {
-  const name = file.name.replace(/[\u0000-\u001f\u007f/\\]/g, " ").trim().slice(0, 200);
-  const kind = kindOf(name);
-  if (!kind) throw new UploadError("This kind of file isn't supported yet.");
-  if (file.size > MAX_FILE_BYTES) throw new UploadError("This file is larger than 20 MB.");
-  if (!file.size) throw new UploadError("This file is empty.");
-  if (visibility === "admins" && !isAdmin(who)) throw new UploadError("Only owners and admins can limit a file to admins.");
-  const bytes = Buffer.from(await file.arrayBuffer());
-  if (!looksLike(kind, bytes)) throw new UploadError(`The contents don't match a .${kind} file.`);
+const cleanName = (name: string) => name.replace(/[\u0000-\u001f\u007f/\\]/g, " ").trim().slice(0, 200);
 
-  const id = await insert(who, { name, mime: mimeOf(kind), bytes, visibility, origin: "upload" });
-  let sections: Section[] = [];
-  let error: string | null = null;
-  try {
-    sections = await readSections(bytes, kind, readFileWithAi);
-  } catch (err) {
-    if (!(err instanceof ReadError)) console.error("Reading a file failed", err);
-    error = err instanceof ReadError ? err.message : "This file could not be read.";
-  }
+export async function addUpload(who: Who, file: File, visibility: Visibility): Promise<Doc> {
+  if (!kindOf(cleanName(file.name))) throw new UploadError("This kind of file isn't supported yet.");
+  if (file.size > MAX_FILE_BYTES) throw new UploadError("This file is larger than 20 MB.");
+  return addFile(who, { name: file.name, bytes: Buffer.from(await file.arrayBuffer()), visibility, origin: "upload" });
+}
+
+type Source = { id: string; version: string };
+
+export async function addFile(who: Who, f: { name: string; bytes: Buffer; visibility: Visibility; origin: "upload" | "drive"; source?: Source }): Promise<Doc> {
+  const { name, kind } = check(f.name, f.bytes);
+  if (f.visibility === "admins" && !isAdmin(who)) throw new UploadError("Only owners and admins can limit a file to admins.");
+  const id = await insert(who, { ...f, name, mime: mimeOf(kind) });
+  const { sections, error } = await read(f.bytes, kind);
   return asMember(who, async (db) => {
     if (sections.length) await index(db, who, id, name, sections);
     await db.query("update document set status = $2, error = $3 where id = $1", [id, error ? "failed" : "ready", error]);
     return getDocument(db, id);
   });
+}
+
+/** Swaps in a newer version. The old one stays in use until the new one has been read, and for good if it can't be. */
+export async function replaceFile(who: Who, id: string, f: { name: string; bytes: Buffer; version: string }): Promise<Doc> {
+  const { name, kind } = check(f.name, f.bytes);
+  const { sections, error } = await read(f.bytes, kind);
+  if (error) throw new UploadError(error);
+  return asMember(who, async (db) => {
+    const { rows } = await db.query(
+      `update document set name = $2, mime = $3, size = $4, source_version = $5, status = 'ready', error = null, source_error = null, checked_at = now()
+       where id = $1 returning visibility`,
+      [id, name, mimeOf(kind), f.bytes.length, f.version],
+    );
+    if (!rows[0]) throw new UploadError("This file was deleted in the meantime.");
+    await db.query("update document_file set bytes = $2 where document_id = $1", [id, f.bytes]);
+    await db.query("delete from chunk where document_id = $1", [id]);
+    await index(db, who, id, name, sections);
+    await record(db, who, "document.updated", rows[0].visibility === "private" ? "" : name, true);
+    return getDocument(db, id);
+  });
+}
+
+function check(given: string, bytes: Buffer) {
+  const name = cleanName(given);
+  const kind = kindOf(name);
+  if (!kind) throw new UploadError("This kind of file isn't supported yet.");
+  if (!bytes.length) throw new UploadError("This file is empty.");
+  if (!looksLike(kind, bytes)) throw new UploadError(`The contents don't match a .${kind} file.`);
+  return { name, kind };
+}
+
+async function read(bytes: Buffer, kind: Kind): Promise<{ sections: Section[]; error: string | null }> {
+  try {
+    return { sections: await readSections(bytes, kind, readFileWithAi), error: null };
+  } catch (err) {
+    if (!(err instanceof ReadError)) console.error("Reading a file failed", err);
+    return { sections: [], error: err instanceof ReadError ? err.message : "This file could not be read." };
+  }
 }
 
 /** Saves something MAESTRO wrote. It starts private to the person who asked for it. */
@@ -66,11 +102,11 @@ export async function addReport(who: Who, title: string, bytes: Buffer, sections
   return { id, name };
 }
 
-function insert(who: Who, d: { name: string; mime: string; bytes: Buffer; visibility: Visibility; origin: "upload" | "maestro" }) {
+function insert(who: Who, d: { name: string; mime: string; bytes: Buffer; visibility: Visibility; origin: Origin; source?: Source }) {
   return asMember(who, async (db) => {
     const { rows } = await db.query(
-      "insert into document (org_id, name, mime, size, visibility, origin, uploaded_by) values ($1, $2, $3, $4, $5, $6, $7) returning id",
-      [who.orgId, d.name, d.mime, d.bytes.length, d.visibility, d.origin, who.userId],
+      "insert into document (org_id, name, mime, size, visibility, origin, uploaded_by, source_id, source_version) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id",
+      [who.orgId, d.name, d.mime, d.bytes.length, d.visibility, d.origin, who.userId, d.source?.id, d.source?.version],
     );
     const id: string = rows[0].id;
     await db.query("insert into document_file (document_id, org_id, bytes) values ($1, $2, $3)", [id, who.orgId, d.bytes]);
@@ -119,7 +155,7 @@ export async function getFile(who: Who, id: string): Promise<{ name: string; mim
   );
 }
 
-export type Passage = { docId: string; name: string; label: string; ordinal: number; content: string; origin: "upload" | "maestro" };
+export type Passage = { docId: string; name: string; label: string; ordinal: number; content: string; origin: Origin };
 const passage = `d.id as "docId", d.name, d.origin, c.label, c.ordinal, c.content`;
 
 /**
@@ -132,7 +168,7 @@ export async function searchPassages(who: Who, query: string, docIds: string[] =
     (await db.query(
       `with q as (select replace(plainto_tsquery('english', $1)::text, '&', '|')::tsquery as q)
        select ${passage} from chunk c join document d on d.id = c.document_id, q
-       where c.search @@ q.q and case when cardinality($2::uuid[]) = 0 then d.origin = 'upload' else d.id = any($2::uuid[]) end
+       where c.search @@ q.q and case when cardinality($2::uuid[]) = 0 then d.origin <> 'maestro' else d.id = any($2::uuid[]) end
        order by ts_rank_cd(c.search, q.q, 1) desc, c.id limit $3`,
       [query, docIds, limit],
     )).rows,

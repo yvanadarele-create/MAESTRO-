@@ -15,8 +15,11 @@ const words: Record<Action, string> = {
   "member.removed": "removed a member",
   "invite.revoked": "cancelled an invitation",
   "document.uploaded": "added a document",
+  "document.updated": "brought in a newer version from Google Drive",
   "document.deleted": "deleted a document",
   "document.shared": "changed who can see a document",
+  "drive.connected": "connected Google Drive",
+  "drive.disconnected": "disconnected Google Drive",
   "answer.given": "answered a question",
   "report.created": "wrote a report",
 };
