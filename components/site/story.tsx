@@ -28,11 +28,15 @@ export function Story({ children }: { children: React.ReactNode }) {
         scene.draw(still ? Math.round(shown) : shown, still ? 1 : now / 1000, look);
         if (!still) run();
       };
+      const theme = () => { scene.theme(document.documentElement.dataset.theme === "dark"); run(); };
+      const themed = new MutationObserver(theme);
       const size = () => { scene.size(view.clientWidth, view.clientHeight); run(); };
       const move = (e: PointerEvent) => { if (still || e.pointerType === "touch") return; look.tx = (e.clientX / innerWidth) * 2 - 1; look.ty = (e.clientY / innerHeight) * 2 - 1; };
       const watch = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); });
       const resize = new ResizeObserver(size);
       size();
+      theme();
+      themed.observe(document.documentElement, { attributeFilter: ["data-theme"] });
       el.classList.add("ready");
       watch.observe(view);
       resize.observe(view);
@@ -44,6 +48,7 @@ export function Story({ children }: { children: React.ReactNode }) {
         visible = false;
         watch.disconnect();
         resize.disconnect();
+        themed.disconnect();
         removeEventListener("pointermove", move);
         removeEventListener("scroll", run);
         document.removeEventListener("visibilitychange", run);

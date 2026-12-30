@@ -1,11 +1,13 @@
 """Sculpts the brain on the website and writes public/brain.bin.gz.
 
-Needs numpy, scipy and scikit-image. Layout of the file, after gunzip (little endian):
+Needs numpy, scipy, scikit-image and fast-simplification. Layout of the file, after gunzip (little endian):
 uint32 vertex count, uint32 triangle count, int16 positions (x 1/20000), uint8 fold height
 and uint8 distance from the stem per vertex, uint16 triangle corners. Positions and corners
-are stored as differences, see split().
+are stored as differences, see split(). The cut crystal follows in the same way: counts,
+positions and corners.
 """
 import gzip, pathlib, sys
+import fast_simplification
 import numpy as np
 from scipy import sparse
 from skimage.measure import marching_cubes
@@ -76,5 +78,9 @@ def split(a, kind):
     return d.view("u1").reshape(-1, 2).T.tobytes()
 out = b"".join([np.array([len(v), len(f)], "<u4").tobytes(), split((v * 20000).round(), "<i2"),
     (np.clip(height, 0, 1) * 255).round().astype("u1").tobytes(), (np.clip(far_ / 1.4, 0, 1) * 255).round().astype("u1").tobytes(), split(f, "<u2")])
+# The crystal is the same brain cut down to large flat facets.
+cv, cf = fast_simplification.simplify(v.astype("f4"), f.astype("i4"), target_count=2600, agg=8)
+print(len(cv), len(cf))
+out += b"".join([np.array([len(cv), len(cf)], "<u4").tobytes(), split((cv * 20000).round(), "<i2"), split(cf, "<u2")])
 path = pathlib.Path(__file__).parent.parent / "public" / "brain.bin.gz"
 path.write_bytes(gzip.compress(out, 9, mtime=0)); print(path.stat().st_size)

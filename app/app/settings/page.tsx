@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { When } from "@/components/when";
 import { asMember, type Role } from "@/lib/db";
+import { env } from "@/lib/env";
 import { isAdmin, requireMember } from "@/lib/session";
 import { CompanyProfile, InviteForm, MemberControls, PasswordForm, RevokeInvite } from "./client";
 
@@ -47,7 +48,7 @@ export default async function SettingsPage() {
       {admin && (
         <section className="section">
           <h2>Invite someone</h2>
-          <InviteForm canInviteAdmins={member.role === "owner"} />
+          <InviteForm canInviteAdmins={member.role === "owner"} emails={env.email.ready} />
         </section>
       )}
 

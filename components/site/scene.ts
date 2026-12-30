@@ -1,7 +1,7 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight,
-  DoubleSide, Group, HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, NeutralToneMapping, Object3D, PCFShadowMap,
-  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene, ShadowMaterial, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, WebGLRenderer,
+  AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight,
+  DoubleSide, FrontSide, Group, HemisphereLight, InstancedMesh, MathUtils, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, NeutralToneMapping, Object3D, PCFShadowMap,
+  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene, ShadowMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -30,23 +30,55 @@ async function brainGeometry() {
   geometry.setAttribute("far", bytes());
   geometry.setIndex(new BufferAttribute(restore(new Uint16Array(faces * 3)), 1));
   geometry.computeVertexNormals();
-  return geometry;
+  const cut = new BufferGeometry(), [corners, facets] = new Uint32Array(data.slice(at, at + 8));
+  at += 8;
+  cut.setAttribute("position", new BufferAttribute(Float32Array.from(restore(new Int16Array(corners * 3)), (n) => n / 20000), 3));
+  cut.setIndex(new BufferAttribute(restore(new Uint16Array(facets * 3)), 1));
+  return { folds: geometry, crystal: cut.toNonIndexed() };
 }
 
-/** Olive lacquer with gold poured into the folds, where the neon signals run. */
-function brainMaterial(signal: { time: { value: number }; power: { value: number } }) {
-  const material = new MeshPhysicalMaterial({ color: "#fff", roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12 });
+type Signal = { time: { value: number }; power: { value: number }; dark: { value: number }; glass: MeshPhysicalMaterial[] };
+const uniforms = ({ time, power, dark }: Signal) => ({ time, power, dark });
+const tint = (hex: string) => ({ value: new Color(hex) });
+
+/** Black-green glass, cut like a diamond. Each facet bends the light inside in its own direction, so it sparkles as it turns. */
+function crystalMaterial(signal: Signal, inside: boolean) {
+  const material = new MeshPhysicalMaterial({ color: "#0c1a07", roughness: 0.06, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, flatShading: true, transparent: true, depthWrite: false, side: inside ? BackSide : FrontSide, envMapIntensity: 1.6 });
+  signal.glass.push(material);
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { time: signal.time, power: signal.power, olive: { value: new Color(OLIVE) }, gold: { value: new Color(GOLD) }, neon: { value: new Color(NEON) } });
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float fold; attribute float far; varying float vFold; varying float vFar;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFold = fold; vFar = far;");
+    Object.assign(shader.uniforms, uniforms(signal), { olive: tint("#7f971f"), gold: tint(GOLD), neon: tint(NEON) });
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vAt;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = position;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vFold; varying float vFar; uniform float time, power; uniform vec3 olive, gold, neon;")
-      .replace("#include <color_fragment>", "float lacquer = smoothstep(0.70, 0.76, vFold);\ndiffuseColor.rgb = mix(gold, olive * mix(.6, 1.15, smoothstep(.6, 1., vFold)), lacquer);")
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(.3, .36, lacquer);")
-      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = 1. - lacquer;")
-      .replace("#include <emissivemap_fragment>", "float wave = fract(vFar * 1.5 - time * .32);\ntotalEmissiveRadiance += neon * (1. - lacquer) * power * pow(wave, 6.) * 1.7 + gold * (1. - lacquer) * .34;");
+      .replace("#include <common>", "#include <common>\nvarying vec3 vAt; uniform float time, power, dark; uniform vec3 olive, gold, neon;")
+      .replace("#include <emissivemap_fragment>", `
+        vec3 eye = normalize(vViewPosition);
+        float rim = pow(1. - abs(dot(normal, eye)), 2.6);
+        vec3 bent = refract(-eye, normal, .62);
+        float fire = pow(abs(sin(bent.x * 8. + bent.y * 5.) * sin(bent.y * 9. - bent.z * 6. + 1.)), 7.);
+        float heart = exp(-dot(vAt - vec3(0., .05, .05), vAt - vec3(0., .05, .05)) * 2.6);
+        vec3 inner = mix(olive, gold, smoothstep(-.1, .8, vAt.z + bent.y * .5));
+        totalEmissiveRadiance += inner * (fire * 1.3 + rim * mix(.5, .28, dark)) + neon * heart * (.1 + fire * .9) * power;
+        diffuseColor.a = ${inside ? ".9" : "mix(mix(.42, .3, dark), .92, clamp(rim * mix(1.2, .5, dark) + fire * .6, 0., 1.))"};`);
+  };
+  return material;
+}
+
+/** Light running through the folds: gold at the front, turning neon towards the stem. */
+function veinMaterial(signal: Signal, inside: boolean) {
+  const material = new MeshStandardMaterial({ color: "#000", roughness: 0.3, transparent: true, depthWrite: false, side: inside ? BackSide : FrontSide });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms(signal), { gold: tint(GOLD), neon: tint(NEON) });
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float fold; attribute float far; varying float vFold; varying float vFar; varying vec3 vAt;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFold = fold; vFar = far; vAt = position;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vFold; varying float vFar; varying vec3 vAt; uniform float time, power, dark; uniform vec3 gold, neon;")
+      .replace("#include <color_fragment>", "float line = 1. - smoothstep(.60, .74, vFold);\nif (line < .02) discard;\ndiffuseColor = vec4(gold * .55, line);")
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = 1.;")
+      .replace("#include <emissivemap_fragment>", `
+        float wave = pow(fract(vFar * 1.5 - time * .32), 6.);
+        vec3 hue = mix(neon, gold, smoothstep(-.35, .45, vAt.z + vAt.y * .4));
+        totalEmissiveRadiance += (hue * (.8 + dark * .7) + neon * wave * power * 1.6) * ${inside ? ".45" : "1."};`);
   };
   return material;
 }
@@ -85,7 +117,7 @@ function sheetTexture(kind: number) {
 type View = { angle: number; height: number; distance: number; aim: number };
 // One camera position for each step of the story.
 const views: View[] = [
-  { angle: -0.42, height: 4.6, distance: 10.4, aim: 3.82 },
+  { angle: -0.42, height: 4.5, distance: 8.7, aim: 3.88 },
   { angle: 0.3, height: 4.4, distance: 12.2, aim: 2.45 },
   { angle: 0.75, height: 4.5, distance: 9.2, aim: 3.3 },
   { angle: -0.3, height: 2.9, distance: 9.6, aim: 1.95 },
@@ -109,7 +141,8 @@ export async function createScene(canvas: HTMLCanvasElement) {
   sun.shadow.radius = 5;
   sun.shadow.normalBias = 0.03;
   Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 7, bottom: -5, near: 1, far: 26 });
-  scene.add(sun, sun.target, new HemisphereLight("#ffffff", "#dfe4cf", 0.8));
+  const sky = new HemisphereLight("#ffffff", "#dfe4cf", 0.8);
+  scene.add(sun, sun.target, sky);
 
   const white = new MeshPhysicalMaterial({ color: "#ffffff", roughness: 0.42, clearcoat: 0.4, clearcoatRoughness: 0.4 });
   const gold = new MeshStandardMaterial({ color: GOLD, metalness: 1, roughness: 0.24, envMapIntensity: 1.5 });
@@ -123,6 +156,8 @@ export async function createScene(canvas: HTMLCanvasElement) {
   for (let i = 0; i < 8; i++) { ink.fillStyle = [NAVY, "#22345e", "#1b2b50", "#e2b859"][(i * 5 + 1) % 7 % 4]; ink.fillRect(i * 64 + 4, 6, 56, 116); }
   const facade = new MeshPhysicalMaterial({ map: new CanvasTexture(panes), roughness: 0.12, clearcoat: 1 });
   facade.map!.colorSpace = SRGBColorSpace;
+  facade.emissiveMap = facade.map;
+  facade.emissive.set("#fff");
   const put = <T extends Object3D>(thing: T, x: number, y: number, z: number, parent: Object3D = scene) => { thing.position.set(x, y, z); thing.traverse((o) => { o.castShadow = o.receiveShadow = true; }); parent.add(thing); return thing; };
 
   const ground = new Mesh(new PlaneGeometry(60, 60), new ShadowMaterial({ color: "#1c2614", opacity: 0.2 }));
@@ -166,8 +201,11 @@ export async function createScene(canvas: HTMLCanvasElement) {
   const hook = put(new Mesh(new TorusGeometry(0.075, 0.02, 12, 40), gold), 0, 4, 0);
 
   // The brain, with the ring from the logo around it.
-  const signal = { time: { value: 0 }, power: { value: 0.6 } };
-  const mind = new Group(), brain = new Mesh(await brainGeometry(), brainMaterial(signal));
+  const signal: Signal = { time: { value: 0 }, power: { value: 0.6 }, dark: { value: 0 }, glass: [] };
+  const mind = new Group(), brain = new Group(), { folds, crystal } = await brainGeometry();
+  // Drawn from the back of the glass to the front, so that you can see through it.
+  [new Mesh(crystal, crystalMaterial(signal, true)), new Mesh(folds, veinMaterial(signal, true)), new Mesh(crystal, crystalMaterial(signal, false)), new Mesh(folds, veinMaterial(signal, false))]
+    .forEach((layer, i) => { layer.renderOrder = i + 1; brain.add(layer); });
   brain.scale.setScalar(1.12);
   put(mind, 0, 4, 0);
   put(brain, 0, 0, 0, mind);
@@ -200,7 +238,20 @@ export async function createScene(canvas: HTMLCanvasElement) {
     return { figure, end: new Vector3(x, 0.08 + floor * storey, z) };
   });
 
-  let wide = true, width = 1, height = 1;
+  // A soft light in the middle of the crystal.
+  const haze = document.createElement("canvas");
+  haze.width = haze.height = 128;
+  const h = haze.getContext("2d")!, fade = h.createRadialGradient(64, 64, 0, 64, 64, 64);
+  fade.addColorStop(0, "rgba(214,255,120,1)"); fade.addColorStop(0.25, "rgba(180,255,57,.42)"); fade.addColorStop(1, "rgba(120,190,20,0)");
+  h.fillStyle = fade; h.fillRect(0, 0, 128, 128);
+  const glow = new Sprite(new SpriteMaterial({ map: new CanvasTexture(haze), blending: AdditiveBlending, depthWrite: false, transparent: true }));
+  glow.renderOrder = 2;
+  mind.add(glow);
+
+  // A material follows its own reflection strength only when it holds the reflections itself.
+  for (const m of [white, ...signal.glass]) m.envMap = scene.environment;
+
+  let dark = false, wide = true, width = 1, height = 1;
   const middle = new Vector3(), from = new Vector3();
   return {
     size(w: number, h: number) {
@@ -212,11 +263,25 @@ export async function createScene(canvas: HTMLCanvasElement) {
       // The words sit left on a computer and below on a phone, so the scene moves out of their way.
       camera.setViewOffset(w, h, wide ? -w * 0.2 : 0, wide ? 0 : h * 0.21, w, h);
     },
+    theme(isDark: boolean) {
+      dark = isDark;
+      signal.dark.value = dark ? 1 : 0;
+      white.color.set(dark ? "#0d1a07" : "#ffffff");
+      white.envMapIntensity = dark ? 0.12 : 0.62;
+      white.clearcoat = dark ? 0.1 : 0.4;
+      white.specularIntensity = dark ? 0.35 : 1;
+      for (const glass of signal.glass) glass.envMapIntensity = dark ? 0.32 : 0.85;
+      scene.environmentIntensity = dark ? 0.5 : 0.62;
+      sun.intensity = dark ? 1.5 : 2.5;
+      sky.intensity = dark ? 0.35 : 0.8;
+      facade.emissiveIntensity = dark ? 0.75 : 0;
+      glow.material.opacity = dark ? 0.55 : 0.4;
+    },
     /** progress runs from 0 to 3, one for each step. */
     draw(progress: number, time: number, look: { x: number; y: number }) {
       const step = Math.min(2, Math.floor(progress)), k = ease(0, 1, progress - step), a = views[step], b = views[step + 1];
       const view = (key: keyof View) => MathUtils.lerp(a[key], b[key], k);
-      const angle = view("angle") + look.x * 0.09, distance = view("distance") * (wide ? Math.max(1, 1.5 / (width / height)) : 0.98);
+      const angle = view("angle") + look.x * 0.09, distance = view("distance") * (wide ? Math.max(1, 1.5 / (width / height)) : 1.12);
       camera.position.set(Math.sin(angle) * distance, view("height") - look.y * 0.25, Math.cos(angle) * distance);
       camera.lookAt(0, view("aim") + (wide ? 0 : 0.42 * (1 - ease(0, 0.6, progress))), 0);
 
@@ -232,9 +297,10 @@ export async function createScene(canvas: HTMLCanvasElement) {
       cable.scale.y = high - grip - 0.07;
 
       signal.time.value = time;
+      glow.scale.setScalar(1.7 + Math.sin(time * 1.4) * 0.12);
       const fed = ease(1.3, 1.9, progress) * (1 - ease(2.3, 2.7, progress));
       signal.power.value = 0.55 + landed * 0.35 + fed * 0.9;
-      lights.forEach((light, i) => { light.emissiveIntensity = ease(0.9 + (floors - i) * 0.05, 1.1 + (floors - i) * 0.05, progress) * 0.95; light.color.set(light.emissiveIntensity > 0.3 ? "#6f9a12" : "#d9ddc8"); });
+      lights.forEach((light, i) => { const on = ease(0.9 + (floors - i) * 0.05, 1.1 + (floors - i) * 0.05, progress); light.emissiveIntensity = Math.max(dark ? 0.12 : 0, on * 0.95); light.color.set(on > 0.3 ? "#6f9a12" : dark ? "#26351a" : "#d9ddc8"); });
 
       papers.forEach((paper, i) => {
         const own = (i * 0.618) % 1, flight = MathUtils.clamp((progress - 1.12 - own * 0.62) / 0.62, 0, 1);

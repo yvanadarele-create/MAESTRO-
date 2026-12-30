@@ -4,6 +4,7 @@ import { Brand } from "@/components/brand";
 import { Lantern, Reveal } from "@/components/site/light";
 import { Story } from "@/components/site/story";
 import { connections } from "@/lib/connections";
+import { ThemeSwitch } from "@/components/theme";
 import { env } from "@/lib/env";
 import { AccessForm } from "./access-form";
 import "./landing.css";
@@ -37,6 +38,7 @@ export default function Landing() {
           <a href="#construction">Construction</a>
         </nav>
         <Link href="/signin">Sign in</Link>
+        <ThemeSwitch />
       </header>
 
       <main id="main">
@@ -104,7 +106,8 @@ export default function Landing() {
           <div>
             <h2>Bring your business together with MAESTRO.</h2>
             <p>We are opening MAESTRO to a small number of companies first. Tell us who you are and what takes up your time.</p>
-            <img src="/brain.webp" alt="" width={556} height={916} loading="lazy" />
+            <img className="to-dark" src="/brain.webp" alt="" width={756} height={1260} loading="lazy" />
+            <img className="to-light" src="/brain-dark.webp" alt="" width={756} height={1260} loading="lazy" />
           </div>
           <div>
             <AccessForm siteKey={env.turnstile.siteKey} />

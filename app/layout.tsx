@@ -2,6 +2,7 @@ import "@fontsource-variable/jost/wght.css";
 import "@fontsource-variable/schibsted-grotesk/wght.css";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
+import { themeScript } from "@/components/theme-script";
 import { env } from "@/lib/env";
 
 export function generateMetadata(): Metadata {
@@ -15,7 +16,8 @@ export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>{children}</body>
     </html>
   );
