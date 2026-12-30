@@ -124,6 +124,8 @@ test("a forgotten password is replaced through a link that works once", async ({
   await page.goto("/signin");
   await shot(page, "signin");
   await page.getByRole("link", { name: "Forgot your password?" }).click();
+  // Without this wait, the email can land in the sign-in form that is about to disappear.
+  await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
   await ready(page);
   await page.getByLabel("Email").fill("leo@example.com");
   await page.getByRole("button", { name: "Email me a link" }).click();
