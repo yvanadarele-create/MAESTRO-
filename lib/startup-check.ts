@@ -1,4 +1,6 @@
 import { anthropic, common } from "./ai/client";
+import { appIds, appOf } from "./app-catalog";
+import { appReady, reachable } from "./apps";
 import { env } from "./env";
 
 type State = "off" | "on" | "working" | `failing: ${string}`;
@@ -22,7 +24,8 @@ export async function checkServices(): Promise<Record<string, State>> {
       if (!res.ok) throw new Error(`status ${res.status}`);
     }),
   ]);
-  return { "AI answers": ai, "Google sign-in": googleSignIn, "Google Drive": drive.ready ? "on" : "off", Email: mail, "Bot check": turnstile.siteKey ? "on" : "off" };
+  const apps = await Promise.all(appIds.map(async (app) => [appOf(app).name, await check(appReady(app), () => reachable(app))] as const));
+  return { ...Object.fromEntries(apps), "AI answers": ai, "Google sign-in": googleSignIn, "Google Drive": drive.ready ? "on" : "off", Email: mail, "Bot check": turnstile.siteKey ? "on" : "off" };
 }
 
 async function check(on: boolean, ask: () => Promise<void>): Promise<State> {

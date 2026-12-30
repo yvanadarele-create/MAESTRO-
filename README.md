@@ -13,9 +13,10 @@ An AI workspace for a company's own documents. People ask in plain words and get
 - Upload of PDF, Word, Excel, PowerPoint, CSV, text and images, with a choice of who can see each file
 - Chat that searches those documents, cites its sources and saves reports as Word files
 - Google Drive, once its keys are set: people pick files in Google's window, and MAESTRO copies them and keeps the copies up to date
+- ClickUp, monday.com, Notion and Linear, without any keys, and Asana once its keys are set: each person connects their own account, and MAESTRO looks things up there when it answers. It only reads. Tested against a stand-in, not yet with real accounts
 - A log of what people and MAESTRO did
 
-**Not built yet:** connections to applications other than Google Drive (the Connections page lists what is planned), billing, and a page for reading messages from the website form.
+**Not built yet:** the other connections (the Connections page lists what is planned), billing, and a page for reading messages from the website form.
 
 ## Run it on your computer
 
@@ -45,6 +46,7 @@ Each one is off until its values are set on the web service in Render, under **E
 | An email to you for each message from the website form | `NOTIFY_EMAIL` | Your own address |
 | "Continue with Google" | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google Cloud console: an OAuth client of type Web application, with the return address `https://<your site>/api/auth/callback/google` |
 | Google Drive | `GOOGLE_API_KEY`, and the two Google values above | See below |
+| Asana | `ASANA_CLIENT_ID`, `ASANA_CLIENT_SECRET` | Asana developer console: a new app of type MCP app, with the return address `https://<your site>/api/connections/apps/callback`, distributed to any workspace |
 | Bot check on the public forms | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare dashboard: Turnstile, a Managed widget for your site's address |
 
 Each start writes one line per service to the log, such as `Service check: AI answers: working`. A refused key shows as `failing` with the reason.

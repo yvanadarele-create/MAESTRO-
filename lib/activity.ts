@@ -4,7 +4,7 @@ export type Action =
   | "company.created" | "company.updated"
   | "member.joined" | "member.invited" | "member.role" | "member.removed" | "invite.revoked"
   | "document.uploaded" | "document.updated" | "document.deleted" | "document.shared"
-  | "drive.connected" | "drive.disconnected"
+  | "drive.connected" | "drive.disconnected" | "app.connected" | "app.disconnected"
   | "answer.given" | "report.created";
 
 export function record(db: Db, who: Who, action: Action, detail = "", byMaestro = false) {

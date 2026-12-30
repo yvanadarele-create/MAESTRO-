@@ -1,5 +1,6 @@
-// Stand-ins for Brevo, Cloudflare Turnstile and Google Drive, so tests reach no real service. GET /outbox shows what was sent.
+// Stand-ins for Brevo, Cloudflare Turnstile, Google Drive and the applications with an MCP server, so tests reach no real service. GET /outbox shows what was sent.
 import { createServer } from "node:http";
+import { fakeApps } from "./fake-apps.mjs";
 
 const outbox = [];
 // One Google account with two files. Tests change them by posting to /drive-test.
@@ -8,6 +9,7 @@ const drive = {
   "video-1": { name: "Tour.mp4", mimeType: "video/mp4", md5Checksum: "b", text: "x" },
 };
 let revoked = 0;
+const apps = fakeApps();
 createServer(async (req, res) => {
   let raw = "";
   for await (const c of req) raw += c;
@@ -26,6 +28,7 @@ createServer(async (req, res) => {
     return reply(200, { success: form.get("secret") === "test-secret" && form.get("response") === "human", "error-codes": ["invalid-input-response"] });
   }
   const url = new URL(req.url, "http://x");
+  if (apps.handle(req, res, raw)) return;
   if (url.pathname === "/drive-test") { if (raw) Object.assign(drive[JSON.parse(raw).id], JSON.parse(raw)); return reply(200, { revoked }); }
   if (url.pathname === "/oauth/token") {
     const form = new URLSearchParams(raw);

@@ -46,6 +46,15 @@ export const env = {
       oauthUrl: process.env.GOOGLE_OAUTH_URL || "https://oauth2.googleapis.com", apiUrl: process.env.GOOGLE_DRIVE_URL || "https://www.googleapis.com",
     };
   },
+  /** Asana wants MAESTRO registered by hand. The other applications in lib/app-catalog.ts need no keys. */
+  get asana() {
+    const id = process.env.ASANA_CLIENT_ID ?? "", secret = process.env.ASANA_CLIENT_SECRET ?? "";
+    return { ready: Boolean(id && secret), id, secret };
+  },
+  /** Tests send every application's traffic here instead. */
+  get appsUrl() {
+    return process.env.APPS_BASE_URL || "";
+  },
   /** The site key is public and only given out when the secret is set too. */
   get turnstile() {
     const secret = process.env.TURNSTILE_SECRET_KEY ?? "";

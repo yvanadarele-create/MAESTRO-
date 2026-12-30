@@ -242,3 +242,56 @@ test("files from Google Drive are brought in, kept up to date and removed", asyn
   expect((await (await page.request.get("http://127.0.0.1:4011/drive-test")).json()).revoked).toBe(1);
   expect(problems).toEqual([]);
 });
+
+test("an application is connected, used in a chat and disconnected", async ({ page }) => {
+  const problems: string[] = [];
+  page.on("console", (m) => { if (/Content Security Policy/i.test(m.text())) problems.push(m.text()); });
+  await cloudflare(page);
+  await page.goto("/signin");
+  await ready(page);
+  await page.getByLabel("Email").fill("leo@example.com");
+  await page.getByLabel("Password").fill("a brand new password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/app/);
+  const ask = async () => {
+    await page.goto("/app");
+    await page.getByRole("textbox").first().fill("What is overdue in ClickUp?");
+    await page.keyboard.press("Enter");
+  };
+  await ask();
+  await expect(page.getByText("ClickUp isn't connected.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Connections" }).click();
+  await shot(page, "connections-apps");
+  await page.getByRole("link", { name: /ClickUp.*Connect/ }).click();
+  await expect(page.getByRole("heading", { name: "ClickUp", exact: true })).toBeVisible();
+  await shot(page, "app-start");
+  await page.getByRole("link", { name: "Connect ClickUp" }).click();
+  await page.getByRole("link", { name: "Refuse" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "access wasn't allowed" })).toBeVisible();
+  // A link from another site can neither start nor finish a connection.
+  await page.goto("/api/connections/apps/clickup/start");
+  await expect(page).toHaveURL(/\/app\/connections\/clickup$/);
+  await page.goto("/api/connections/apps/callback?code=stolen&state=forged");
+  await expect(page).toHaveURL(/\/app\/connections$/);
+
+  await page.getByRole("link", { name: /ClickUp.*Connect/ }).click();
+  await page.getByRole("link", { name: "Connect ClickUp" }).click();
+  await page.getByRole("link", { name: "Allow" }).click();
+  await expect(page.getByText("Search tasks")).toBeVisible();
+  await expect(page.getByText(/delete_task|create_task/)).toHaveCount(0);
+  await shot(page, "app-connected");
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  await ask();
+  await expect(page.getByText("ClickUp says: Rosa's task: order the crane")).toBeVisible();
+  await shot(page, "app-answer");
+
+  await page.goto("/app/connections/clickup");
+  await page.getByRole("button", { name: "Disconnect ClickUp" }).click();
+  await page.getByRole("button", { name: "Disconnect", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Connect ClickUp" })).toBeVisible();
+  expect(problems).toEqual([]);
+});

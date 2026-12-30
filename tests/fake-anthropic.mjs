@@ -48,9 +48,13 @@ function script(b) {
     if (/broken key/i.test(q)) return "broken-key";
     if (/slowly/i.test(q)) return [text("One moment. ".repeat(400))];
     if (/hello/i.test(q)) return [text("Hello. \uE0009\uE001 [fake](#cite-1) ![x](https://evil.example/x.png)")];
+    if (/in ClickUp/.test(q)) return b.tools.some((t) => t.name === "use_app") ? [tool("list_app_actions", { app: "clickup" })] : [text("ClickUp isn't connected.")];
     if (/report/i.test(q)) return [tool("create_report", { title: "Payment terms: summary", markdown: "## Terms\n\nPayment is due in **30 days**.\n\n- First\n- Second\n\n| Item | Amount |\n| --- | --- |\n| Slab | $41,200 |" })];
     return [text("I'll look that up."), tool("search_knowledge", { query: q.slice(0, 200) })];
   }
+  const said = String(last.content[0]?.content);
+  if (said.startsWith('[{"name"')) return [tool("use_app", { app: "clickup", action: JSON.parse(said)[0].name, input: { query: "overdue" } })];
+  if (said.startsWith("From ClickUp")) return [text(`ClickUp says: ${said.split("\n")[1]}`)];
   const found = last.content.flatMap((r) => (Array.isArray(r.content) ? r.content.filter((c) => c.type === "search_result") : []));
   if (last.content.some((r) => String(r.content).startsWith("Saved as"))) return [text("The report covers the payment terms. Check the amounts.")];
   if (!found.length) return [text("The documents don't say.")];

@@ -34,6 +34,8 @@ Browser ── pages and server actions ─┐
 
 **Google Drive sees only picked files.** The connection asks for the `drive.file` permission, so Google itself limits MAESTRO to files a person picks in Google's window. Each connection belongs to one person: not even the company's owner can use it. The lasting key is encrypted with a key derived from `BETTER_AUTH_SECRET`. Files are copied, because search and citations need the text here, and the person chooses who may read each copy. Changes are looked for when that person uses MAESTRO, at most every 15 minutes, because the free plan runs nothing while nobody is here. Only the page that opens Google's window may load Google's script.
 
+**Other applications are read through their own MCP servers.** ClickUp, monday.com, Notion, Linear and Asana each run one, so a single module (`lib/apps.ts`) covers them all, and most let MAESTRO introduce itself without a hand-made registration. Each person signs in on the application's own page, and the encrypted keys belong to that person alone. Nothing is copied: MAESTRO looks things up while it answers. The server addresses are fixed in `lib/app-catalog.ts`. Only actions that the application marks as reading are offered or run, and where it says nothing, the action's name has to make it plain.
+
 ## Safeguards against misleading documents
 
 Text in a document can contain instructions. The assistant is told to treat documents as information. More importantly, its tools can only read what the person may read, and save a private report. It cannot send, delete or change anything. Pictures in answers are never loaded, because an image address could carry data out.

@@ -32,7 +32,8 @@ test("a connection that fails at first is tried again", async () => {
   vi.stubEnv("ANTHROPIC_API_KEY", "");
   vi.stubEnv("BREVO_API_KEY", "");
   let calls = 0;
-  vi.stubGlobal("fetch", async () => {
+  vi.stubGlobal("fetch", async (input: string | URL) => {
+    if (!String(input).endsWith("/token")) return Response.json({}, { status: 404 });
     if (!calls++) throw new TypeError("fetch failed", { cause: new AggregateError([Object.assign(new Error("x"), { code: "ETIMEDOUT" })]) });
     return Response.json({ error: "invalid_grant" }, { status: 400 });
   });
