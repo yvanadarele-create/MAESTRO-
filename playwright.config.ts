@@ -9,6 +9,21 @@ const env = {
   EARLY_ACCESS_CODE: "opening-night",
 };
 
+// The same product with email, Google and the bot check switched on.
+const full = {
+  ...env,
+  APP_URL: "http://localhost:3101",
+  BREVO_BASE_URL: "http://127.0.0.1:4011",
+  BREVO_API_KEY: "test-brevo",
+  EMAIL_FROM: "maestro@example.com",
+  NOTIFY_EMAIL: "owner@example.com",
+  GOOGLE_CLIENT_ID: "test-google",
+  GOOGLE_CLIENT_SECRET: "test-google-secret",
+  TURNSTILE_SITE_KEY: "test-site",
+  TURNSTILE_SECRET_KEY: "test-secret",
+  TURNSTILE_VERIFY_URL: "http://127.0.0.1:4011/siteverify",
+};
+
 // Runs the production build against the test database and a stand-in for the AI service.
 export default defineConfig({
   testDir: "e2e",
@@ -18,5 +33,7 @@ export default defineConfig({
   webServer: [
     { command: "node tests/fake-anthropic.mjs 4010", port: 4010 },
     { command: "npx next start -p 3100", port: 3100, env, reuseExistingServer: false },
+    { command: "node tests/fake-services.mjs 4011", url: "http://127.0.0.1:4011/outbox" },
+    { command: "npx next start -p 3101", port: 3101, env: full, reuseExistingServer: false },
   ],
 });

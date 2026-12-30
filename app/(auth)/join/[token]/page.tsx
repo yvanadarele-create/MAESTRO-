@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { signOut } from "@/app/actions";
 import { findInvite } from "@/lib/accounts";
+import { env } from "@/lib/env";
 import { getUser } from "@/lib/session";
-import { JoinForm, SignUpForm } from "../../forms";
+import { GoogleButton, JoinForm, SignUpForm } from "../../forms";
 
 // The address holds a secret, so it must not travel to other sites.
 export const metadata: Metadata = { title: "Join your team", referrer: "no-referrer", robots: "noindex" };
@@ -26,7 +27,8 @@ export default async function Join({ params }: { params: Promise<{ token: string
       <h1>Join {invite.company}</h1>
       {!user && (
         <>
-          <SignUpForm invite={token} email={invite.email} />
+          {env.google.ready && <GoogleButton next={`/join/${token}`} />}
+          <SignUpForm invite={token} email={invite.email} verify={env.email.ready} siteKey={env.turnstile.siteKey} />
           <p className="hint">Already have an account? <Link href={`/signin?next=/join/${token}`}>Sign in to accept</Link></p>
         </>
       )}

@@ -4,6 +4,7 @@ import { Brand } from "@/components/brand";
 import { Lantern, Reveal } from "@/components/site/light";
 import { Story } from "@/components/site/story";
 import { connections } from "@/lib/connections";
+import { env } from "@/lib/env";
 import { AccessForm } from "./access-form";
 import "./landing.css";
 
@@ -19,6 +20,9 @@ const requests = [
   ["What changed between the April and May budget?", "The lines that moved, by how much, and the change orders behind them."],
   ["Write this week's report for the owner.", "A Word report with progress, open issues and the decisions needed."],
 ];
+
+// Built per visit, so that the bot check follows the settings the server is running with.
+export const dynamic = "force-dynamic";
 
 export default function Landing() {
   return (
@@ -103,7 +107,7 @@ export default function Landing() {
             <img src="/brain.webp" alt="" width={556} height={916} loading="lazy" />
           </div>
           <div>
-            <AccessForm />
+            <AccessForm siteKey={env.turnstile.siteKey} />
             <p className="hint">We use these details only to contact you about early access.</p>
           </div>
         </section>

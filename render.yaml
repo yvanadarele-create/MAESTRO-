@@ -38,5 +38,20 @@ projects:
                 sync: false
               - key: EARLY_ACCESS_CODE
                 sync: false
+              # Each pair switches on once both values are set. See the README for where to get them.
+              - key: BREVO_API_KEY
+                sync: false
+              - key: EMAIL_FROM
+                sync: false
+              - key: NOTIFY_EMAIL
+                sync: false
+              - key: GOOGLE_CLIENT_ID
+                sync: false
+              - key: GOOGLE_CLIENT_SECRET
+                sync: false
+              - key: TURNSTILE_SITE_KEY
+                sync: false
+              - key: TURNSTILE_SECRET_KEY
+                sync: false
               - key: DAILY_MESSAGE_LIMIT
                 value: "200"

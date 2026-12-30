@@ -51,6 +51,10 @@ svg { flex: none; }
 .input { width: 100%; min-height: 44px; padding: .55rem .75rem; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--paper); font-size: 1rem; }
 textarea.input { min-height: 7rem; resize: vertical; }
 .form { display: grid; gap: 1.1rem; }
+.link { padding: .4rem 0; border: 0; background: none; color: var(--accent); font-weight: 550; text-decoration: underline; text-underline-offset: 4px; }
+.google { display: grid; gap: 1.2rem; }
+.or { display: flex; align-items: center; gap: 1rem; color: var(--ink-soft); font-size: .9rem; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .note { padding: .7rem .9rem; border-radius: 8px; background: var(--lift); font-size: .94rem; }
 .note.error { background: var(--danger-soft); color: var(--danger); }
 .copy { display: flex; gap: .5rem; margin-top: .6rem; }
