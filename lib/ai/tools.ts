@@ -1,0 +1,96 @@
+import "server-only";
+import type { Anthropic } from "@anthropic-ai/sdk";
+import { z } from "zod";
+import type { Who } from "../db";
+import { addReport, listDocuments, readPassages, searchPassages, type Passage } from "../documents";
+import { readSections } from "../extract";
+import { visibilityLabel } from "../files";
+import { reportToDocx } from "./report";
+
+/** What each search result in a turn was, in order, so a citation can be traced back to its file. */
+export type Shown = Passage & { blocks: string[] };
+export type Turn = { who: Who; userName: string; shown: Shown[]; reports: { id: string; name: string }[] };
+type Result = { content: string | Anthropic.Beta.BetaToolResultBlockParam["content"]; step: string };
+
+const inputs = {
+  search_knowledge: z.object({ query: z.string().min(1).max(500), document_ids: z.array(z.uuid()).max(20).optional() }),
+  list_documents: z.object({}),
+  read_document: z.object({ document_id: z.uuid(), from_passage: z.number().int().min(1).optional() }),
+  create_report: z.object({ title: z.string().min(1).max(200), markdown: z.string().min(1).max(200_000) }),
+};
+type Name = keyof typeof inputs;
+
+const descriptions: Record<Name, string> = {
+  search_knowledge:
+    "Search the company's documents by keywords. Returns the best matching passages, which you can cite. Use the words a document would contain, and try again with other wording if the first results miss. Pass document_ids to search only in those files. Drafts that MAESTRO wrote are left out unless you name them.",
+  list_documents: "List the company documents this person may see, newest first, with their ids. Use it to find a file by name or date, or to see what exists.",
+  read_document: "Read a document from start to end, 25 passages at a time. Use it to summarize or review a whole file. Continue with from_passage when told there is more.",
+  create_report:
+    "Save a finished report as a Word file in the company's Knowledge, visible only to this person until they share it. Use it only when they ask for a report or a document. Write the whole report in Markdown, without the title at the top, and name the source files in the text.",
+};
+
+export const tools: Anthropic.Beta.BetaTool[] = (Object.keys(inputs) as Name[]).map((name) => {
+  const { $schema: _, ...schema } = z.toJSONSchema(inputs[name]);
+  return { name, description: descriptions[name], input_schema: schema as Anthropic.Beta.BetaTool.InputSchema, eager_input_streaming: true };
+});
+
+/** Cuts a passage at line breaks into short blocks, because a citation points at a whole block. */
+export function toBlocks(text: string): string[] {
+  const blocks: string[] = [];
+  for (const line of text.split("\n").filter((l) => l.trim())) {
+    const last = blocks.at(-1);
+    if (last !== undefined && last.length < 160) blocks[blocks.length - 1] = `${last}\n${line}`;
+    else blocks.push(line);
+  }
+  return blocks;
+}
+
+function show(turn: Turn, passages: Passage[]): Anthropic.Beta.BetaSearchResultBlockParam[] {
+  return passages.map((p) => {
+    const blocks = toBlocks(p.content);
+    turn.shown.push({ ...p, blocks });
+    return {
+      type: "search_result",
+      source: `document:${p.docId}`,
+      title: `${p.name}, ${p.label}${p.origin === "maestro" ? " (a draft MAESTRO wrote earlier, not a company record)" : ""}`,
+      content: blocks.map((text) => ({ type: "text", text })),
+      citations: { enabled: true },
+    };
+  });
+}
+
+export async function runTool(turn: Turn, name: string, input: unknown): Promise<Result> {
+  if (!Object.hasOwn(inputs, name)) throw new Error(`Unknown tool ${name}`);
+  switch (name as Name) {
+    case "search_knowledge": {
+      const { query, document_ids } = inputs.search_knowledge.parse(input);
+      const found = await searchPassages(turn.who, query, document_ids);
+      return { step: `Searched for “${query}”`, content: found.length ? show(turn, found) : "No passage matches these words." };
+    }
+    case "list_documents": {
+      const docs = await listDocuments(turn.who, 200);
+      const lines = docs.map((d) =>
+        [d.id, d.name, d.createdAt.toISOString().slice(0, 10), visibilityLabel[d.visibility], d.origin === "maestro" ? "draft by MAESTRO" : "uploaded", d.status === "ready" ? "readable" : `not readable (${d.error ?? "still being read"})`].join(" | "),
+      );
+      return {
+        step: "Looked through the document list",
+        content: docs.length ? `id | name | added | who can see it | origin | state\n${lines.join("\n")}${docs.length === 200 ? "\nOnly the newest 200 are listed. Search to find older ones." : ""}` : "There are no documents yet.",
+      };
+    }
+    case "read_document": {
+      const { document_id, from_passage = 1 } = inputs.read_document.parse(input);
+      const { passages, total } = await readPassages(turn.who, document_id, from_passage, 25);
+      if (!passages.length) return { step: "Tried to open a document", content: "There is nothing to read at that place, or no such document." };
+      const last = passages.at(-1)!.ordinal;
+      const note = last < total ? `Passages ${from_passage} to ${last} of ${total}. Continue with from_passage ${last + 1}.` : `This is the end of the document (${total} passages).`;
+      return { step: `Read ${passages[0].name}`, content: [...show(turn, passages), { type: "text", text: note }] };
+    }
+    case "create_report": {
+      const { title, markdown } = inputs.create_report.parse(input);
+      const bytes = await reportToDocx(title, markdown, turn.userName);
+      const report = await addReport(turn.who, title, bytes, await readSections(bytes, "docx", async () => []));
+      turn.reports.push(report);
+      return { step: `Wrote ${report.name}`, content: `Saved as "${report.name}". The person sees a download link under your reply, so don't repeat the report. Say in a sentence or two what it covers and what they should check.` };
+    }
+  }
+}

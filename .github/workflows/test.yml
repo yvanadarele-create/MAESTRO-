@@ -1,0 +1,30 @@
+name: Test
+on:
+  push:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://maestro:maestro@localhost:5432/maestro_test
+      BETTER_AUTH_SECRET: only-for-automated-tests-not-a-real-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # An ordinary role, as in production: superusers skip the rules the tests check.
+      - run: psql postgres://postgres:postgres@localhost:5432/postgres -c "create role maestro login password 'maestro'" -c "create database maestro_test owner maestro"
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e -- --trace off
