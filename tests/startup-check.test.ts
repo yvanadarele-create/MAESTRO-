@@ -27,3 +27,15 @@ test("keys that work, are refused or are missing are told apart, and never shown
   vi.stubEnv("ANTHROPIC_API_KEY", "");
   expect((await checkServices())["AI answers"]).toBe("off");
 });
+
+test("a connection that fails at first is tried again", async () => {
+  vi.stubEnv("ANTHROPIC_API_KEY", "");
+  vi.stubEnv("BREVO_API_KEY", "");
+  let calls = 0;
+  vi.stubGlobal("fetch", async () => {
+    if (!calls++) throw new TypeError("fetch failed", { cause: new AggregateError([Object.assign(new Error("x"), { code: "ETIMEDOUT" })]) });
+    return Response.json({ error: "invalid_grant" }, { status: 400 });
+  });
+  expect((await checkServices())["Google sign-in"]).toBe("working");
+  expect(calls).toBe(2);
+});

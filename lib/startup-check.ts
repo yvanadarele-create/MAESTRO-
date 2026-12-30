@@ -27,10 +27,25 @@ export async function checkServices(): Promise<Record<string, State>> {
 
 async function check(on: boolean, ask: () => Promise<void>): Promise<State> {
   if (!on) return "off";
-  try {
-    await ask();
-    return "working";
-  } catch (err) {
-    return `failing: ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}`;
+  // A small server is busy while it starts, so a connection that fails gets two more chances.
+  for (let left = 2; ; left--) {
+    try {
+      await ask();
+      return "working";
+    } catch (err) {
+      const cause = err instanceof TypeError && err.cause ? reason(err.cause) : "";
+      if (cause && left) {
+        console.warn(`Service check: no connection (${cause}), trying again`);
+        await new Promise((r) => setTimeout(r, 3000));
+        continue;
+      }
+      return `failing: ${(err instanceof Error ? err.message : String(err)).slice(0, 200)}${cause && ` (${cause})`}`;
+    }
   }
+}
+
+/** Node hides why a connection failed inside the error's cause, one entry per address it tried. */
+function reason(cause: unknown): string {
+  if (cause instanceof AggregateError) return [...new Set(cause.errors.map(reason))].join(", ");
+  return cause instanceof Error ? ((cause as NodeJS.ErrnoException).code ?? cause.message) : String(cause);
 }
