@@ -1,3 +1,4 @@
+import "@fontsource-variable/jost/wght.css";
 import "@fontsource-variable/schibsted-grotesk/wght.css";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
@@ -10,7 +11,7 @@ export function generateMetadata(): Metadata {
     description: "MAESTRO connects your company's knowledge, tools and workflows so your team can find information, simplify operations and get more work done with AI.",
   };
 }
-export const viewport: Viewport = { themeColor: "#fbfaf4" };
+export const viewport: Viewport = { themeColor: "#050601" };
 
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
