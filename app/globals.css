@@ -121,11 +121,11 @@ textarea.input { min-height: 7rem; resize: vertical; }
 .tools summary::-webkit-details-marker { display: none; }
 .tools details { border-bottom: 1px solid var(--line); }
 .tools details:first-of-type { border-top: 1px solid var(--line); }
-.tools summary strong { font-weight: 550; min-width: 11rem; }
+.tools summary strong { font-weight: 550; min-width: 14.5rem; }
 .tools summary span:nth-child(2) { flex: 1; color: var(--navy-soft); font-size: .92rem; }
 .tools summary svg { color: var(--navy-soft); transition: transform .15s; }
 .tools details[open] summary svg { transform: rotate(180deg); }
-.tools dl { display: grid; grid-template-columns: 11rem 1fr; gap: .5rem 1rem; margin: 0; padding: .3rem 0 1.2rem; font-size: .92rem; }
+.tools dl { display: grid; grid-template-columns: 14.5rem 1fr; gap: .5rem 1rem; margin: 0; padding: .3rem 0 1.2rem; font-size: .92rem; }
 .tools dt { color: var(--navy-soft); }
 .tools dd { margin: 0; }
 

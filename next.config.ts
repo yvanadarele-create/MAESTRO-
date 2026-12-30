@@ -7,7 +7,7 @@ const config: NextConfig = {
     return [{
       source: "/:path*",
       headers: [
-        { key: "content-security-policy", value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" },
+        { key: "content-security-policy", value: "img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'" },
         { key: "x-content-type-options", value: "nosniff" },
         { key: "referrer-policy", value: "strict-origin-when-cross-origin" },
         { key: "strict-transport-security", value: "max-age=31536000" },

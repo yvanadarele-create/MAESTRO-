@@ -3,7 +3,7 @@
 import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { acceptInvite, codeAccepted, createCompany, createInvite, findInvite } from "@/lib/accounts";
 import { record } from "@/lib/activity";
@@ -35,6 +35,9 @@ function parse<T extends z.ZodType>(schema: T, form: FormData): { data: z.infer<
   const result = schema.safeParse(Object.fromEntries(form));
   return result.success ? { data: result.data } : { error: kept(form, result.error.issues[0].message) };
 }
+
+/** Limited across everyone, because a guesser can pretend to come from many addresses. */
+const codeOk = async (code = "") => (env.signup.mode !== "code" || (await allow("signup-code", 200, 3600))) && codeAccepted(code);
 
 export async function requestAccess(_: FormState, form: FormData): Promise<FormState> {
   // People never see this field; automated senders fill it in.
@@ -80,7 +83,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     if (!invite) return kept(form, "This invitation has expired or was already used. Ask for a new one.");
     if (invite.email !== d.email) return kept(form, `This invitation is for ${invite.email}. Use that address.`);
   } else {
-    if (!codeAccepted(d.code ?? "")) return kept(form, "This early-access code isn't valid.");
+    if (!(await codeOk(d.code))) return kept(form, "This early-access code isn't valid.");
     if (!d.company) return kept(form, "Enter your company's name.");
   }
 
@@ -104,7 +107,7 @@ export async function startCompany(_: FormState, form: FormData): Promise<FormSt
   const p = parse(z.object({ company: companyName, code: z.string().max(200).optional() }), form);
   if (!("data" in p)) return p.error;
   if (!(await allow(`signup:${await clientIp()}`, 10, 3600))) return kept(form, TOO_MANY);
-  if (!codeAccepted(p.data.code ?? "")) return kept(form, "This early-access code isn't valid.");
+  if (!(await codeOk(p.data.code))) return kept(form, "This early-access code isn't valid.");
   await createCompany(user.id, p.data.company);
   redirect("/app");
 }
@@ -227,5 +230,6 @@ export async function removeConversation(id: string) {
   const member = await getMember();
   if (!member || !z.uuid().safeParse(id).success) return;
   await deleteConversation(member, id);
+  revalidatePath("/app", "layout"); // the list of chats sits in the shared layout
   redirect("/app");
 }
