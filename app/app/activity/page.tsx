@@ -18,6 +18,8 @@ const words: Record<Action, string> = {
   "document.updated": "brought in a newer version from Google Drive",
   "document.deleted": "deleted a document",
   "document.shared": "changed who can see a document",
+  "app.connected": "connected",
+  "app.disconnected": "disconnected",
   "drive.connected": "connected Google Drive",
   "drive.disconnected": "disconnected Google Drive",
   "answer.given": "answered a question",

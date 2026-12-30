@@ -21,6 +21,7 @@ const full = {
   GOOGLE_API_KEY: "test-google-key",
   GOOGLE_OAUTH_URL: "http://127.0.0.1:4011/oauth",
   GOOGLE_DRIVE_URL: "http://127.0.0.1:4011",
+  APPS_BASE_URL: "http://127.0.0.1:4011",
   TURNSTILE_SITE_KEY: "test-site",
   TURNSTILE_SECRET_KEY: "test-secret",
   TURNSTILE_VERIFY_URL: "http://127.0.0.1:4011/siteverify",

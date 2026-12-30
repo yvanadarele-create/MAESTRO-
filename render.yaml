@@ -49,6 +49,10 @@ projects:
                 sync: false
               - key: GOOGLE_API_KEY
                 sync: false
+              - key: ASANA_CLIENT_ID
+                sync: false
+              - key: ASANA_CLIENT_SECRET
+                sync: false
               - key: TURNSTILE_SITE_KEY
                 sync: false
               - key: TURNSTILE_SECRET_KEY

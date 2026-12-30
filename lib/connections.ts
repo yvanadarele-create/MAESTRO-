@@ -1,10 +1,13 @@
+import { apps, type AppId } from "./app-catalog";
+
 /**
- * The connection catalogue. Google Drive works once its keys are set (env.drive.ready), and the pages
- * then show it as available. Every other entry is a plan until its code exists.
+ * The connection catalogue. Google Drive works once its keys are set (env.drive.ready). An entry with an
+ * "app" connects through lib/apps.ts. Every other entry is a plan until its code exists.
  */
-export type Connection = { name: string; enables: string; sees: string; does: string; permission: string };
+export type Connection = { name: string; enables: string; sees: string; does: string; permission: string; app?: AppId };
 
 const planned = (name: string, enables: string, sees: string, does: string, permission: string): Connection => ({ name, enables, sees, does, permission });
+const app = (id: AppId): Connection => ({ name: apps[id].name, enables: apps[id].enables, sees: "What the connecting person can open", does: "Read", permission: `Approved on ${apps[id].name}'s own page`, app: id });
 
 export const connections: { category: string; tools: Connection[] }[] = [
   { category: "Files", tools: [
@@ -23,11 +26,13 @@ export const connections: { category: string; tools: Connection[] }[] = [
     planned("Microsoft Teams", "Catch up on project channels and post updates", "Teams an administrator approves", "Read and post; posting always asks you first", "Channel access, approved by a Microsoft administrator"),
   ] },
   { category: "Projects and tasks", tools: [
-    planned("Asana", "Report on progress and overdue tasks", "Projects the connecting person can open", "Read, and create tasks after you confirm", "Project access, approved in Asana"),
-    planned("monday.com", "Report on progress and overdue items", "Boards the connecting person can open", "Read, and create items after you confirm", "Board access, approved in monday.com"),
-    planned("ClickUp", "Report on progress and overdue tasks", "Spaces the connecting person can open", "Read, and create tasks after you confirm", "Workspace access, approved in ClickUp"),
+    app("clickup"),
+    app("monday"),
+    app("asana"),
+    app("linear"),
     planned("Trello", "Report on progress and overdue cards", "Boards the connecting person can open", "Read, and create cards after you confirm", "Board access, approved in Trello"),
   ] },
+  { category: "Notes and wikis", tools: [app("notion")] },
   { category: "Finance", tools: [
     planned("QuickBooks", "Compare budgets, bills and payments with your contracts", "Accounts and transactions of the connected company", "Read", "Accounting access, approved in QuickBooks"),
   ] },

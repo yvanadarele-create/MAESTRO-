@@ -1,5 +1,7 @@
 "use server";
 
+import { isApp } from "@/lib/app-catalog";
+import { disconnectApp } from "@/lib/apps";
 import { APIError } from "better-auth/api";
 import { randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
@@ -308,6 +310,13 @@ export async function disconnectDrive(deleteFiles: boolean) {
   const member = await getMember();
   if (!member) redirect("/signin");
   await disconnect(member, deleteFiles === true);
+  refresh();
+}
+
+export async function endApp(app: string) {
+  const member = await getMember();
+  if (!member) redirect("/signin");
+  if (isApp(app)) await disconnectApp(member, app);
   refresh();
 }
 
