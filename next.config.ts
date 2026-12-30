@@ -20,6 +20,11 @@ const policy = (scripts = "", frames = "") => [
 const config: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["pg", "unpdf", "mammoth"],
+  /** On an address MAESTRO has left, sends every visitor to the new one. The health check stays, or the old host would restart the site. */
+  async redirects() {
+    const to = process.env.MOVED_TO;
+    return to ? [{ source: "/:path((?!api/health).*)", destination: `${to}/:path`, permanent: false }] : [];
+  },
   async headers() {
     return [{
       source: "/:path*",

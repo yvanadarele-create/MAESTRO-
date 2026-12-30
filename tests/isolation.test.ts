@@ -2,7 +2,7 @@ import { beforeAll, expect, test } from "vitest";
 import { acceptInvite, createInvite, findInvite } from "@/lib/accounts";
 import { addAnswer, addQuestion, getConversation, listConversations, takeMessage } from "@/lib/conversations";
 import { asMember, asUser, pool, type Who } from "@/lib/db";
-import { addUpload, deleteDocument, getFile, listDocuments, searchPassages, setVisibility } from "@/lib/documents";
+import { addUpload, deleteDocument, getFile, listDocuments, savePart, searchPassages, setVisibility, takeParts } from "@/lib/documents";
 import { company, colleague, person, textFile } from "./helpers";
 
 let a: Who, b: Who, admin: Who, member: Who;
@@ -42,8 +42,9 @@ test("files can't be downloaded, shared or deleted without permission", async ()
 });
 
 test("a query that forgets its company filter still returns nothing from another company", async () => {
-  const tables = ["organization", "membership", "document", "document_file", "chunk", "conversation", "message", "activity", "usage_day", "invitation", "connection"];
+  const tables = ["organization", "membership", "document", "document_file", "chunk", "conversation", "message", "activity", "usage_day", "invitation", "connection", "upload_part"];
   await takeMessage(a, 10);
+  await savePart(a, crypto.randomUUID(), 0, Buffer.from("x"));
   await createInvite(a, "x@example.com", "member");
   await asMember(a, (db) => db.query("insert into connection (org_id, user_id, provider, account, secret) values ($1, $2, 'google-drive', 'a@example.com', 'x')", [a.orgId, a.userId]));
   const chat = await addQuestion(a, null, "Hi", []);
@@ -96,4 +97,18 @@ test("an invitation works once, for one address, and gives the role it names", a
 test("the daily allowance stops at its limit", async () => {
   const c = await company("C");
   expect([await takeMessage(c, 2), await takeMessage(c, 2), await takeMessage(c, 2)]).toEqual([true, true, false]);
+});
+
+test("a large file is put together in order, once, and only by the person sending it", async () => {
+  const id = crypto.randomUUID();
+  await savePart(member, id, 1, Buffer.from("world"));
+  await savePart(member, id, 0, Buffer.from("hello "));
+  expect(await takeParts(a, id, "x.txt")).toBeNull();
+  expect(await takeParts(b, id, "x.txt")).toBeNull();
+  expect(await (await takeParts(member, id, "x.txt"))!.text()).toBe("hello world");
+  expect(await takeParts(member, id, "x.txt")).toBeNull();
+  const gap = crypto.randomUUID();
+  await savePart(member, gap, 0, Buffer.from("a"));
+  await savePart(member, gap, 2, Buffer.from("c"));
+  expect(await takeParts(member, gap, "x.txt")).toBeNull();
 });

@@ -31,9 +31,10 @@ export async function requireMember(): Promise<Member> {
 
 export const isAdmin = (who: Who) => who.role !== "member";
 
-/** Cloudflare, which also sits in front of every Render site, sets the first header itself. Visitors can fake the second. */
+/** Takes only a header the host sets itself, because visitors can fake the others. Render's sites sit behind Cloudflare. */
 export async function clientIp() {
   const h = await headers();
+  if (process.env.VERCEL) return h.get("x-real-ip") || "unknown";
   return h.get("cf-connecting-ip") || h.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
 }
 

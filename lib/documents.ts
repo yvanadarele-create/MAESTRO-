@@ -33,6 +33,31 @@ export class UploadError extends Error {}
 
 const cleanName = (name: string) => name.replace(/[\u0000-\u001f\u007f/\\]/g, " ").trim().slice(0, 200);
 
+/** Keeps one piece of a large file. Returns false when the person has too many unfinished uploads. */
+export async function savePart(who: Who, uploadId: string, part: number, bytes: Buffer): Promise<boolean> {
+  return asMember(who, async (db) => {
+    await db.query("delete from upload_part where created_at < now() - interval '1 hour'");
+    const { rows } = await db.query("select count(*)::int as n from upload_part");
+    if (rows[0].n >= 50) return false;
+    await db.query(
+      `insert into upload_part (org_id, user_id, upload_id, part, bytes) values ($1, $2, $3, $4, $5)
+       on conflict (org_id, user_id, upload_id, part) do update set bytes = excluded.bytes`,
+      [who.orgId, who.userId, uploadId, part, bytes],
+    );
+    return true;
+  });
+}
+
+/** Puts the pieces of a large file together and removes them. Null when one is missing. */
+export async function takeParts(who: Who, uploadId: string, name: string): Promise<File | null> {
+  const rows: { part: number; bytes: Buffer }[] = await asMember(who, async (db) =>
+    (await db.query("delete from upload_part where upload_id = $1 returning part, bytes", [uploadId])).rows,
+  );
+  rows.sort((a, b) => a.part - b.part);
+  if (!rows.length || rows.some((r, i) => r.part !== i)) return null;
+  return new File(rows.map((r) => new Uint8Array(r.bytes)), name);
+}
+
 export async function addUpload(who: Who, file: File, visibility: Visibility): Promise<Doc> {
   if (!kindOf(cleanName(file.name))) throw new UploadError("This kind of file isn't supported yet.");
   if (file.size > MAX_FILE_BYTES) throw new UploadError("This file is larger than 20 MB.");

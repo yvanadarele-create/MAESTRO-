@@ -13,7 +13,15 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   if (!file) return new Response("This file doesn't exist, or it isn't shared with you.", { status: 404 });
   const how = VIEWABLE.has(file.mime) ? "inline" : "attachment";
   const plain = file.name.replace(/[^\x20-\x7e]|["\\%]/g, "_");
-  return new Response(new Uint8Array(file.bytes), {
+  // Sent in pieces, because some hosts limit the size of a response that is sent whole.
+  let at = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (at < file.bytes.length) controller.enqueue(new Uint8Array(file.bytes.subarray(at, (at += 512 * 1024))));
+      else controller.close();
+    },
+  });
+  return new Response(body, {
     headers: {
       "content-type": file.mime,
       "content-disposition": `${how}; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`,

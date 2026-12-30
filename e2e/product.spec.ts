@@ -43,6 +43,21 @@ test("a company signs up, asks about its documents and works as a team", async (
     await shot(page, "knowledge");
   });
 
+  await test.step("a large file arrives in parts and downloads unchanged", async () => {
+    const big = Buffer.concat([fixture("contract.pdf").buffer, Buffer.alloc(9_000_000, " ")]);
+    const sizes: number[] = [];
+    page.on("request", (r) => { if (r.url().includes("/documents/parts")) sizes.push(Number(r.headers()["content-length"] ?? 0)); });
+    await page.locator("input[type=file]").setInputFiles({ name: "large.pdf", mimeType: "application/pdf", buffer: big });
+    const link = page.getByRole("link", { name: "large.pdf" });
+    await expect(link).toBeVisible({ timeout: 20_000 });
+    expect(sizes.length).toBe(3);
+    const copy = await page.request.get((await link.getAttribute("href"))!);
+    expect(big.equals(await copy.body())).toBe(true);
+    await page.getByRole("button", { name: "Delete large.pdf" }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(link).toHaveCount(0);
+  });
+
   await test.step("an answer shows its source", async () => {
     await page.getByRole("link", { name: "New chat" }).click();
     await page.getByLabel("Message MAESTRO").fill("What are the payment terms with Smith Concrete?");
@@ -178,6 +193,9 @@ test("the server refuses strangers and other sites", async ({ request }) => {
   expect((await request.post("/api/chat", { data: body, headers: { origin: "http://localhost:3100" } })).status()).toBe(401);
   expect((await request.post("/api/chat", { data: body, headers: { origin: "https://evil.example" } })).status()).toBe(403);
   expect((await request.post("/api/chat", { data: body })).status()).toBe(403);
+  const part = "/api/documents/parts?upload=00000000-0000-4000-8000-000000000000&part=0";
+  expect((await request.put(part, { data: "x", headers: { origin: "http://localhost:3100" } })).status()).toBe(401);
+  expect((await request.put(part, { data: "x", headers: { origin: "https://evil.example" } })).status()).toBe(403);
   expect((await request.get("/api/documents/00000000-0000-4000-8000-000000000000")).status()).toBe(401);
   expect((await request.post("/api/auth/sign-up/email", { data: { email: "x@example.com", password, name: "x" } })).status()).toBe(404);
   expect(await (await request.get("/api/health")).json()).toEqual({ ok: true });

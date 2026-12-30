@@ -7,6 +7,8 @@ import { allow, asMember } from "@/lib/db";
 import { env } from "@/lib/env";
 import { getMember, sameOrigin } from "@/lib/session";
 
+export const maxDuration = 300;
+
 const Body = z.object({
   conversationId: z.uuid().nullable(),
   text: z.string().trim().min(1).max(20_000),
