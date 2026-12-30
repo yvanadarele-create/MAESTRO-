@@ -1,15 +1,14 @@
 import { ArrowUp } from "lucide-react";
 import Link from "next/link";
 import { Brand } from "@/components/brand";
-import { Core } from "@/components/site/core";
-import { Gather } from "@/components/site/gather";
 import { Lantern, Reveal } from "@/components/site/light";
+import { Story } from "@/components/site/story";
 import { connections } from "@/lib/connections";
 import { AccessForm } from "./access-form";
 import "./landing.css";
 
 const capabilities = [
-  ["Ask in plain words", "One conversation for the whole team. No agents to choose, nothing to configure."],
+  ["Ask in plain words", "One conversation for the whole team. Nothing to learn, nothing to configure."],
   ["Check every fact", "Each fact links to the passage it came from, in your own documents."],
   ["Get finished work", "Ask for a report and receive a Word file, drafted from what your company already knows."],
   ["Keep it private", "Every company is separate, and each file is seen only by the people you choose."],
@@ -37,22 +36,39 @@ export default function Landing() {
       </header>
 
       <main id="main">
-        <section className="hero">
-          <Core />
-          <div className="hero-text">
-            <h1>Your business. <span>One intelligent operating system.</span></h1>
-            <p>MAESTRO connects your company&apos;s knowledge, tools and workflows, so your team can find information, simplify operations and get more work done with AI.</p>
-            <div className="ctas">
-              <a className="btn" href="#early-access">Get Early Access</a>
-              <a className="more" href="#how">Explore MAESTRO</a>
+        <Story>
+          <section className="step first">
+            <div>
+              <h1>We give your business a brain.</h1>
+              <p>MAESTRO connects your company&apos;s knowledge, tools and workflows, so your team can find information, simplify operations and get more work done with AI.</p>
+              <div className="ctas">
+                <a className="btn" href="#early-access">Get Early Access</a>
+                <a className="more" href="#how">Explore MAESTRO</a>
+              </div>
             </div>
-          </div>
-        </section>
-
-        <Gather />
+          </section>
+          <section className="step" id="how">
+            <div>
+              <h2>It settles into the company you already run.</h2>
+              <p>Keep the software you have. Uploading files works today, and connections to your apps come next.</p>
+            </div>
+          </section>
+          <section className="step">
+            <div>
+              <h2>It learns how your business works.</h2>
+              <p>Contracts, budgets, schedules, meeting notes. It reads them, keeps them in one place, and shows each person only what they are allowed to see.</p>
+            </div>
+          </section>
+          <section className="step">
+            <div>
+              <h2>Then it builds the agents to get the work done.</h2>
+              <p>Today you ask, and MAESTRO answers with sources or writes the report. Agents made for your business, working inside your other tools, are what we are building next.</p>
+            </div>
+          </section>
+        </Story>
 
         <section className="show">
-          <h2 data-in>Ask. <span>It already knows where to look.</span></h2>
+          <h2 data-in>Just talk to it.</h2>
           <Window />
         </section>
 
@@ -60,8 +76,18 @@ export default function Landing() {
           <dl>{capabilities.map(([title, text]) => <div key={title} data-in><dt>{title}</dt><dd>{text}</dd></div>)}</dl>
         </section>
 
+        <section id="construction" className="build">
+          <div className="wrap">
+            <div className="split" data-in>
+              <h2>We start with construction.</h2>
+              <p>Few businesses juggle more documents than a builder: contracts, drawings, change orders, schedules, inspections. These are the kinds of requests MAESTRO is built for.</p>
+            </div>
+            <ul>{requests.map(([ask, get]) => <li key={ask} data-in><h3>{ask}</h3><p>{get}</p></li>)}</ul>
+          </div>
+        </section>
+
         <section id="connections" className="works wrap">
-          <div className="works-head" data-in>
+          <div className="split" data-in>
             <h2>Keep the tools you have.</h2>
             <p>MAESTRO will sit on top of your software and replace none of it. These are the connections we plan to build. None is live yet, and we will only call one connected when it truly is.</p>
           </div>
@@ -70,29 +96,20 @@ export default function Landing() {
           </Lantern>
         </section>
 
-        <section id="construction" className="build wrap">
-          <div className="build-head" data-in>
-            <h2>First, construction.</h2>
-            <p>Few businesses juggle more documents than a builder: contracts, drawings, change orders, schedules, inspections. These are the kinds of requests MAESTRO is built for.</p>
+        <section id="early-access" className="join wrap">
+          <div>
+            <h2>Bring your business together with MAESTRO.</h2>
+            <p>We are opening MAESTRO to a small number of companies first. Tell us who you are and what takes up your time.</p>
+            <img src="/brain.webp" alt="" width={556} height={916} loading="lazy" />
           </div>
-          <ul>{requests.map(([ask, get]) => <li key={ask} data-in><h3>{ask}</h3><p>{get}</p></li>)}</ul>
-        </section>
-
-        <section id="early-access" className="join">
-          <div className="join-in">
-            <div>
-              <h2>Bring your business together with MAESTRO.</h2>
-              <p>We are opening MAESTRO to a small number of companies first. Tell us who you are and what takes up your time.</p>
-            </div>
-            <div>
-              <AccessForm />
-              <p className="hint">We use these details only to contact you about early access.</p>
-            </div>
+          <div>
+            <AccessForm />
+            <p className="hint">We use these details only to contact you about early access.</p>
           </div>
         </section>
       </main>
       <footer className="foot">
-        <img src="/wordmark-large.webp" alt="" width={2400} height={400} loading="lazy" />
+        <img src="/wordmark-large.webp" alt="" width={2344} height={304} loading="lazy" />
         <p><span>© {new Date().getFullYear()} MAESTRO</span><span>Your business. Intelligently.</span></p>
       </footer>
     </div>
@@ -105,7 +122,7 @@ function Window() {
     <figure className="window-stage">
       <div className="window">
         <div className="window-side" aria-hidden="true">
-          <span className="brand"><img src="/mark-dark.webp" alt="" width={60} height={40} loading="lazy" /><img src="/wordmark.webp" alt="" width={116} height={15} loading="lazy" /></span>
+          <span className="brand"><img src="/mark.webp" alt="" width={32} height={32} loading="lazy" /><img src="/wordmark.webp" alt="" width={116} height={15} loading="lazy" /></span>
           <i>New chat</i><span>Knowledge</span><span>Connections</span><span>Activity</span><span>Settings</span>
         </div>
         <div className="window-chat">

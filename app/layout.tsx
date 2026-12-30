@@ -11,7 +11,7 @@ export function generateMetadata(): Metadata {
     description: "MAESTRO connects your company's knowledge, tools and workflows so your team can find information, simplify operations and get more work done with AI.",
   };
 }
-export const viewport: Viewport = { themeColor: "#050601" };
+export const viewport: Viewport = { themeColor: "#ffffff" };
 
 export default function Root({ children }: { children: React.ReactNode }) {
   return (

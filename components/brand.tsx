@@ -4,7 +4,7 @@ import Link from "next/link";
 export function Brand({ href = "/" }: { href?: string }) {
   return (
     <Link href={href} className="brand" translate="no">
-      <img src="/mark-dark.webp" alt="" width={72} height={48} /><img src="/wordmark.webp" alt="MAESTRO" width={145} height={19} />
+      <img src="/mark.webp" alt="" width={40} height={40} /><img src="/wordmark.webp" alt="MAESTRO" width={148} height={20} />
     </Link>
   );
 }
