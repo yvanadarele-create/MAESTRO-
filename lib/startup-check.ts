@@ -28,6 +28,10 @@ export async function checkServices(): Promise<Record<string, State>> {
   return { ...Object.fromEntries(apps), "AI answers": ai, "Google sign-in": googleSignIn, "Google Drive": drive.ready ? "on" : "off", Email: mail, "Bot check": turnstile.siteKey ? "on" : "off" };
 }
 
+export async function logServices() {
+  for (const [name, state] of Object.entries(await checkServices())) console.log(`Service check: ${name}: ${state}`);
+}
+
 async function check(on: boolean, ask: () => Promise<void>): Promise<State> {
   if (!on) return "off";
   // A small server is busy while it starts, so a connection that fails gets two more chances.

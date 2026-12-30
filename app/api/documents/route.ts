@@ -1,10 +1,13 @@
 import { z } from "zod";
 import { allow } from "@/lib/db";
-import { addUpload, UploadError } from "@/lib/documents";
+import { addUpload, takeParts, UploadError } from "@/lib/documents";
 import { MAX_FILE_BYTES } from "@/lib/files";
 import { getMember, sameOrigin } from "@/lib/session";
 
 const refuse = (status: number, error: string) => Response.json({ error }, { status });
+
+// Reading a scanned file can take minutes.
+export const maxDuration = 300;
 
 /** Takes one file per request and answers once it has been read, so the caller knows whether it is usable. */
 export async function POST(request: Request) {
@@ -18,7 +21,9 @@ export async function POST(request: Request) {
   if (!(await allow(`upload:${member.orgId}`, 300, 86_400))) return refuse(429, "Your company has reached today's upload limit. Try again tomorrow.");
 
   const form = await request.formData().catch(() => null);
-  const file = form?.get("file");
+  const uploadId = z.uuid().safeParse(form?.get("uploadId"));
+  const name = z.string().min(1).max(500).safeParse(form?.get("name"));
+  const file = uploadId.success && name.success ? await takeParts(member, uploadId.data, name.data) : form?.get("file");
   const visibility = z.enum(["company", "admins", "private"]).safeParse(form?.get("visibility"));
   if (!(file instanceof File) || !visibility.success) return refuse(400, "No file was received.");
   try {

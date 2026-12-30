@@ -1,19 +1,26 @@
+import { databaseUrl } from "./database-url.mjs";
+
 function required(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`Missing environment variable ${name}. See .env.example.`);
   return value;
 }
 
+function vercelUrl() {
+  const host = process.env.VERCEL_ENV === "production" ? process.env.VERCEL_PROJECT_PRODUCTION_URL : process.env.VERCEL_URL;
+  return host && `https://${host}`;
+}
+
 export const env = {
   get databaseUrl() {
-    return required("DATABASE_URL");
+    return databaseUrl(required("DATABASE_URL"));
   },
   get authSecret() {
     return required("BETTER_AUTH_SECRET");
   },
-  /** Public address of the site. Render sets RENDER_EXTERNAL_URL by itself. */
+  /** Public address of the site. Render and Vercel set theirs by themselves. */
   get appUrl() {
-    return process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000";
+    return process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || vercelUrl() || "http://localhost:3000";
   },
   get aiReady() {
     return Boolean(process.env.ANTHROPIC_API_KEY);

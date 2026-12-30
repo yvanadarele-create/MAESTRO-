@@ -36,9 +36,21 @@ npm run dev
 2. Enter `ANTHROPIC_API_KEY` from [platform.claude.com](https://platform.claude.com). The other values can wait.
 3. When you add your own domain, set `APP_URL` to it, for example `https://www.example.com`.
 
+## Put it on Vercel
+
+1. In Vercel, import this repository. `vercel.json` holds the build settings and deploys only `main`.
+2. Under **Storage**, create a **Neon** Postgres database and connect it to the project. This sets `DATABASE_URL`.
+3. Add `BETTER_AUTH_SECRET`, `DATABASE_ROLE` with the value `maestro_app`, and `ANTHROPIC_API_KEY`. Set them for Production only.
+
+Neon's own role skips the rules that keep companies apart. With `DATABASE_ROLE` set, each build creates an ordinary role with that name, and MAESTRO connects as that role. Its password comes from `BETTER_AUTH_SECRET`.
+
+Vercel's free Hobby plan is for personal, non-commercial use. Move to Pro before charging customers.
+
+To send visitors from an old address to a new one, set `MOVED_TO` on the old site, for example `https://www.example.com`, and deploy it again.
+
 ### Email, Google and the bot check
 
-Each one is off until its values are set on the web service in Render, under **Environment**.
+Each one is off until its values are set in Render under **Environment**, or in Vercel under **Settings > Environment Variables**. Vercel needs a new deployment afterwards.
 
 | What it adds | Values | Where they come from |
 | --- | --- | --- |
@@ -49,7 +61,7 @@ Each one is off until its values are set on the web service in Render, under **E
 | Asana | `ASANA_CLIENT_ID`, `ASANA_CLIENT_SECRET` | Asana developer console: a new app of type MCP app, with the return address `https://<your site>/api/connections/apps/callback`, distributed to any workspace |
 | Bot check on the public forms | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare dashboard: Turnstile, a Managed widget for your site's address |
 
-Each start writes one line per service to the log, such as `Service check: AI answers: working`. A refused key shows as `failing` with the reason.
+Each start in Render, and the first visit to `/api/health` after each deployment on Vercel, writes one line per service to the log, such as `Service check: AI answers: working`. A refused key shows as `failing` with the reason.
 
 For Google Drive, in the same Google Cloud project as "Continue with Google":
 

@@ -4,9 +4,7 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NODE_ENV === "production") {
     // Node gives each address a quarter of a second to answer, which a small, busy server often misses. Google sign-in would then fail.
     (await import("node:net")).setDefaultAutoSelectFamilyAttemptTimeout(3000);
-    const { checkServices } = await import("./lib/startup-check");
-    void checkServices().then((services) => {
-      for (const [name, state] of Object.entries(services)) console.log(`Service check: ${name}: ${state}`);
-    });
+    // Vercel starts a server many times a day, so there the check runs once per version instead: see app/api/health.
+    if (!process.env.VERCEL) void (await import("./lib/startup-check")).logServices();
   }
 }

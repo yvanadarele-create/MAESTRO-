@@ -1,10 +1,12 @@
 import "server-only";
+import { attachDatabasePool } from "@vercel/functions";
 import pg from "pg";
 import { env } from "./env";
 
 // Kept on globalThis so that hot reload in development does not open a new pool each time.
 const g = globalThis as unknown as { maestroPool?: pg.Pool; maestroRoleOk?: Promise<void> };
 export const pool = (g.maestroPool ??= new pg.Pool({ connectionString: env.databaseUrl, max: 10 }));
+attachDatabasePool(pool); // On Vercel, closes idle connections before the server is paused.
 pool.on("error", (err) => console.error("Idle database connection failed", err.message));
 
 export type Role = "owner" | "admin" | "member";

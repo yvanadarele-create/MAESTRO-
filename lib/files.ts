@@ -1,5 +1,7 @@
 // File kinds MAESTRO accepts. Shared by the browser and the server.
 export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+/** Larger files travel in parts of this size. Vercel refuses requests above 4.5 MB. */
+export const PART_BYTES = 4 * 1024 * 1024;
 
 const kinds = {
   pdf: "application/pdf",
