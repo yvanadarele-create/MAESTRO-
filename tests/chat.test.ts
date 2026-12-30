@@ -1,3 +1,4 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { answer, mark, type ChatEvent, type PastMessage, type Source } from "@/lib/ai/chat";
 import { explain } from "@/lib/ai/client";
@@ -72,6 +73,8 @@ test("a report is saved as a private file", async () => {
 test("failures are explained in plain words", async () => {
   const err = await run(member, ask("broken key")).catch((e) => e);
   expect(explain(err)).toMatch(/AI access isn't set up correctly/);
+  const noCredit = { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API." } };
+  expect(explain(Anthropic.APIError.generate(400, noCredit, undefined, new Headers()))).toMatch(/billing problem/);
 });
 
 test("Stop ends the answer", async () => {

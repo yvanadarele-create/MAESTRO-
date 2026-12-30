@@ -47,6 +47,8 @@ Each one is off until its values are set on the web service in Render, under **E
 | Google Drive | `GOOGLE_API_KEY`, and the two Google values above | See below |
 | Bot check on the public forms | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare dashboard: Turnstile, a Managed widget for your site's address |
 
+Each start writes one line per service to the log, such as `Service check: AI answers: working`. A refused key shows as `failing` with the reason.
+
 For Google Drive, in the same Google Cloud project as "Continue with Google":
 
 1. Enable the **Google Drive API** and the **Google Picker API**.
