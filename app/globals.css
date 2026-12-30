@@ -54,6 +54,8 @@ textarea.input { min-height: 7rem; resize: vertical; }
 .copy .input { font-size: .875rem; }
 
 .brand { display: inline-flex; align-items: center; gap: .6rem; font-weight: 650; letter-spacing: .1em; font-size: 1rem; text-decoration: none; }
+.brand img { flex: none; }
+.brand .tile { border-radius: 8px; }
 
 /* Sign-in pages */
 .auth { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; padding: 1.5rem; }

@@ -1,15 +1,14 @@
 import Link from "next/link";
 
-/** Lines of a score, or bars of a schedule, held together by one beat. */
-export function Mark({ size = 26, on = "light" }: { size?: number; on?: "light" | "dark" }) {
+/** The MAESTRO logo. On dark backgrounds it shows the original gold lettering, which is too pale for light ones. */
+export function Brand({ href = "/", on = "light" }: { href?: string; on?: "light" | "dark" }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true">
-      <path d="M3 8h17M10 16h19M3 24h14" stroke={on === "light" ? "#4a5424" : "#fbfaf4"} />
-      <path d="M15 3v26" stroke={on === "light" ? "#b8923a" : "#d9b969"} />
-    </svg>
+    <Link href={href} className="brand" translate="no">
+      {on === "dark" ? (
+        <><img src="/mark-dark.webp" alt="" width={72} height={48} /><img src="/wordmark.webp" alt="MAESTRO" width={145} height={19} /></>
+      ) : (
+        <><img src="/mark.webp" className="tile" alt="" width={34} height={34} />MAESTRO</>
+      )}
+    </Link>
   );
-}
-
-export function Brand({ href = "/", on }: { href?: string; on?: "light" | "dark" }) {
-  return <Link href={href} className="brand" translate="no"><Mark on={on} />MAESTRO</Link>;
 }
