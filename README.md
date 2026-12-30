@@ -26,13 +26,13 @@ npm run dev
 
 ## Put it on Render
 
-1. In Render, choose **New > Blueprint** and pick this repository. It reads `render.yaml` and creates the web service and the database.
+1. In Render, choose **New > Blueprint** and pick this repository. It reads `render.yaml` and creates the web service and the database on free plans, which suit testing only. The comments at the top of `render.yaml` say what to change before real customers use it.
 2. Enter the two values it asks for: `ANTHROPIC_API_KEY` from [platform.claude.com](https://platform.claude.com), and an `EARLY_ACCESS_CODE` of your choice. New companies need that code to sign up. Without it, sign-up stays closed.
 3. When you add your own domain, set `APP_URL` to it, for example `https://www.example.com`.
 
 Set a monthly spend limit in the Anthropic console. `DAILY_MESSAGE_LIMIT` caps messages per company per day.
 
-To see who asked for early access, open the service's shell in Render and run `npm run --silent early-access`.
+To see who asked for early access, open the service's shell in Render (paid plans only) and run `npm run --silent early-access`.
 
 ## Tests
 
