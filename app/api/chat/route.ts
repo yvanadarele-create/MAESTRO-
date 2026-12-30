@@ -25,6 +25,7 @@ export async function POST(request: Request) {
   if (!body.success) return refuse(400, "This message is empty or too long.");
   if (!env.aiReady) return refuse(503, "Answers aren't switched on yet. The AI key still has to be added on the server.");
   if (!(await allow(`chat:${member.userId}`, 20, 60))) return refuse(429, "That's a lot of messages at once. Wait a minute and try again.");
+  if (!(await allow("ai-total", env.totalMessages, 86_400))) return refuse(429, "MAESTRO is very busy today. Try again tomorrow.");
   if (!(await takeMessage(member, env.dailyMessages))) return refuse(429, "Your company has used today's messages. The limit resets at midnight UTC.");
 
   const { conversationId, text, fileIds } = body.data;

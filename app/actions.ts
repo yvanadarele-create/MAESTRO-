@@ -10,15 +10,21 @@ import { record } from "@/lib/activity";
 import { auth } from "@/lib/auth";
 import { deleteConversation } from "@/lib/conversations";
 import { allow, asMember, pool } from "@/lib/db";
+import { emailSignupCode, signupCodeOk, spendSignupCode } from "@/lib/codes";
 import { deleteDocument, setVisibility } from "@/lib/documents";
+import { trySendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
+import { isHuman } from "@/lib/human";
 import { clientIp, getMember, getUser, isAdmin, type Member } from "@/lib/session";
 
-export type FormState = { error?: string; ok?: string; link?: string; values?: Record<string, string> };
+export type FormState = { error?: string; ok?: string; link?: string; step?: "code"; values?: Record<string, string> };
 
 const TOO_MANY = "Too many attempts. Wait 15 minutes and try again.";
+const NOT_HUMAN = "The security check didn't finish. Wait a moment and try again.";
+const EMAIL_DOWN = "We couldn't send the email. Try again in a few minutes.";
 const SIGNED_OUT: FormState = { error: "Your session has ended. Sign in again." };
 const email = z.email("Enter a valid email address.").trim().toLowerCase().max(200);
+const newPassword = z.string().min(10, "Use at least 10 characters for the password.").max(128, "Use at most 128 characters for the password.");
 const personName = z.string().trim().min(1, "Enter your name.").max(100);
 const companyName = z.string().trim().min(1, "Enter your company's name.").max(120);
 
@@ -26,7 +32,7 @@ const companyName = z.string().trim().min(1, "Enter your company's name.").max(1
 function kept(form: FormData, error: string): FormState {
   const values: Record<string, string> = {};
   for (const [key, value] of form) {
-    if (typeof value === "string" && !key.startsWith("$") && key !== "password" && key !== "current") values[key] = value;
+    if (typeof value === "string" && !key.startsWith("$") && !["password", "current", "otp", "cf-turnstile-response"].includes(key)) values[key] = value;
   }
   return { error, values };
 }
@@ -45,8 +51,12 @@ export async function requestAccess(_: FormState, form: FormData): Promise<FormS
   const p = parse(z.object({ name: personName, email, company: companyName, need: z.string().trim().max(1000) }), form);
   if (!("data" in p)) return p.error;
   if (!(await allow(`access:${await clientIp()}`, 5, 3600))) return kept(form, "Too many requests from this network. Try again in an hour.");
+  if (!(await isHuman(form))) return kept(form, NOT_HUMAN);
   const d = p.data;
-  await pool.query("insert into early_access (email, name, company, need) values ($1, $2, $3, $4) on conflict (email) do nothing", [d.email, d.name, d.company, d.need]);
+  const added = await pool.query("insert into early_access (email, name, company, need) values ($1, $2, $3, $4) on conflict (email) do nothing", [d.email, d.name, d.company, d.need]);
+  if (added.rowCount && env.email.ready && env.email.notify) {
+    await trySendEmail({ to: env.email.notify, replyTo: d.email, subject: `Early access request from ${d.company}`, lines: [`${d.name} at ${d.company} asked for early access.`, `Email: ${d.email}`, d.need || "They left no message."] });
+  }
   return { ok: "Thank you. We'll be in touch by email." };
 }
 
@@ -55,6 +65,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   if (!("data" in p)) return p.error;
   const { email: address, password, next } = p.data;
   if (!(await allow(`signin:${address}`, 10, 900)) || !(await allow(`signin-ip:${await clientIp()}`, 50, 900))) return kept(form, TOO_MANY);
+  if (!(await isHuman(form))) return kept(form, NOT_HUMAN);
   try {
     await auth.api.signInEmail({ body: { email: address, password }, headers: await headers() });
   } catch (err) {
@@ -62,39 +73,87 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
     throw err;
   }
   // Only the invitation page is a valid return address, so the form can't send people to another site.
-  redirect(next && /^\/join\/[\w-]+$/.test(next) ? next : "/app");
+  redirect(safeNext(next));
 }
 
-export async function signUp(_: FormState, form: FormData): Promise<FormState> {
-  const p = parse(
-    z.object({
-      name: personName, email, invite: z.string().optional(), code: z.string().max(200).optional(),
-      company: z.string().trim().max(120).optional(),
-      password: z.string().min(10, "Use at least 10 characters for the password.").max(128, "Use at most 128 characters for the password."),
-    }),
-    form,
-  );
-  if (!("data" in p)) return p.error;
-  const d = p.data;
-  if (!(await allow(`signup:${await clientIp()}`, 10, 3600))) return kept(form, TOO_MANY);
+const safeNext = (next: unknown) => (typeof next === "string" && /^\/join\/[\w-]+$/.test(next) ? next : "/app");
 
-  if (d.invite) {
-    const invite = await findInvite(d.invite);
-    if (!invite) return kept(form, "This invitation has expired or was already used. Ask for a new one.");
-    if (invite.email !== d.email) return kept(form, `This invitation is for ${invite.email}. Use that address.`);
-  } else {
-    if (!(await codeOk(d.code))) return kept(form, "This early-access code isn't valid.");
-    if (!d.company) return kept(form, "Enter your company's name.");
+export async function signInWithGoogle(form: FormData) {
+  if (!env.google.ready) redirect("/signin");
+  const { url } = await auth.api.signInSocial({
+    body: { provider: "google", callbackURL: safeNext(form.get("next")), errorCallbackURL: "/signin", disableRedirect: true },
+    headers: await headers(),
+  });
+  redirect(url!);
+}
+
+export async function forgotPassword(_: FormState, form: FormData): Promise<FormState> {
+  const p = parse(z.object({ email }), form);
+  if (!("data" in p)) return p.error;
+  if (!env.email.ready) return kept(form, EMAIL_DOWN);
+  if (!(await allow(`forgot:${p.data.email}`, 5, 3600)) || !(await allow(`forgot-ip:${await clientIp()}`, 20, 3600))) return kept(form, TOO_MANY);
+  if (!(await isHuman(form))) return kept(form, NOT_HUMAN);
+  await auth.api.requestPasswordReset({ body: { email: p.data.email } });
+  return { ok: `If ${p.data.email} has an account, a link to choose a new password is on its way. Check spam too.` };
+}
+
+export async function resetPassword(_: FormState, form: FormData): Promise<FormState> {
+  const p = parse(z.object({ token: z.string().max(200), password: newPassword }), form);
+  if (!("data" in p)) return p.error;
+  if (!(await allow(`reset-ip:${await clientIp()}`, 20, 3600))) return { error: TOO_MANY };
+  try {
+    await auth.api.resetPassword({ body: { token: p.data.token, newPassword: p.data.password } });
+  } catch (err) {
+    if (err instanceof APIError && err.statusCode < 500) return { error: "This link has expired or was already used. Ask for a new one." };
+    throw err;
   }
+  redirect("/signin?reset=1");
+}
+
+/**
+ * With email on, sign-up takes two steps: the address first, then the code we sent to it with the other
+ * details. The account is created only once the code is right, so nobody can claim someone else's address.
+ */
+export async function signUp(_: FormState, form: FormData): Promise<FormState> {
+  const first = parse(z.object({ email, invite: z.string().optional(), code: z.string().max(200).optional() }), form);
+  if (!("data" in first)) return first.error;
+  const { email: address, invite: token, code } = first.data;
+  const verify = env.email.ready;
+  const entering = verify && form.has("otp");
+  const again = (error: string): FormState => ({ ...kept(form, error), step: entering ? "code" : undefined });
+  if (!(await allow(`signup:${await clientIp()}`, 20, 3600))) return again(TOO_MANY);
+
+  if (token) {
+    const invite = await findInvite(token);
+    if (!invite) return again("This invitation has expired or was already used. Ask for a new one.");
+    if (invite.email !== address) return again(`This invitation is for ${invite.email}. Use that address.`);
+  } else if (!(await codeOk(code))) return again("This early-access code isn't valid.");
+
+  if (verify && (!entering || form.has("resend"))) {
+    if (!entering && !(await isHuman(form))) return again(NOT_HUMAN);
+    const sent = await emailSignupCode(address);
+    if (sent !== "sent") return again(sent === "failed" ? EMAIL_DOWN : "We already sent several codes to this address. Wait an hour and try again.");
+    return { ...kept(form, ""), step: "code", ok: entering ? "We sent a new code. Only the newest one works." : undefined };
+  }
+  if (!verify && !(await isHuman(form))) return again(NOT_HUMAN);
+
+  const rest = z.object({ name: personName, company: token ? z.string().optional() : companyName, password: newPassword }).safeParse(Object.fromEntries(form));
+  if (!rest.success) return again(rest.error.issues[0].message);
+  const d = rest.data;
+  if (verify && !(await signupCodeOk(address, String(form.get("otp"))))) return again("That code is wrong or has expired. Check the newest email, or ask for a new code.");
 
   let user;
   try {
-    ({ user } = await auth.api.signUpEmail({ body: { name: d.name, email: d.email, password: d.password }, headers: await headers() }));
+    ({ user } = await auth.api.signUpEmail({ body: { name: d.name, email: address, password: d.password }, headers: await headers() }));
   } catch (err) {
-    if (err instanceof APIError && err.statusCode === 422) return kept(form, "An account with this email already exists. Sign in instead.");
+    if (err instanceof APIError && err.statusCode === 422) return again("An account with this email already exists. Sign in instead.");
     throw err;
   }
-  if (d.invite) await acceptInvite(d.invite, user);
+  if (verify) {
+    await pool.query('update "user" set "emailVerified" = true where id = $1', [user.id]);
+    await spendSignupCode(address);
+  }
+  if (token) await acceptInvite(token, user);
   else await createCompany(user.id, d.company!);
   redirect("/app");
 }
@@ -134,6 +193,7 @@ export async function changePassword(_: FormState, form: FormData): Promise<Form
   try {
     await auth.api.changePassword({ body: { currentPassword: p.data.current, newPassword: p.data.password, revokeOtherSessions: true }, headers: await headers() });
   } catch (err) {
+    if (err instanceof APIError && err.body?.code === "CREDENTIAL_ACCOUNT_NOT_FOUND") return { error: "You sign in with Google, so there is no password yet. To add one, sign out and choose “Forgot your password?”." };
     if (err instanceof APIError && err.statusCode < 500) return { error: "The current password is wrong." };
     throw err;
   }
@@ -168,7 +228,11 @@ export async function invite(_: FormState, form: FormData): Promise<FormState> {
   if (!(await allow(`invite:${member.orgId}`, 50, 86_400))) return kept(form, "Your company has reached today's invitation limit.");
   const token = await createInvite(member, p.data.email, p.data.role);
   refresh();
-  return { ok: `Send this link to ${p.data.email}. It works once, for 7 days, and is only shown now.`, link: `${env.appUrl}/join/${token}` };
+  const link = `${env.appUrl}/join/${token}`;
+  if (env.email.ready && (await trySendEmail({ to: p.data.email, subject: `Join ${member.org.name} on MAESTRO`, lines: [`${member.name} invited you to join ${member.org.name} on MAESTRO.`, "The link works once, for 7 days."], link: { label: "Accept the invitation", url: link } }))) {
+    return { ok: `We emailed the invitation to ${p.data.email}. You can also share this link, which is only shown now.`, link };
+  }
+  return { ok: `Send this link to ${p.data.email}. It works once, for 7 days, and is only shown now.`, link };
 }
 
 export async function revokeInvite(id: string) {

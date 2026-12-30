@@ -204,6 +204,18 @@ test("early access can be requested from the website, on any screen", async ({ p
   await expect(page.getByText("We'll be in touch by email.")).toBeVisible();
 });
 
+test("light and dark follow the choice", async ({ page }) => {
+  await page.goto("/");
+  const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  expect(await ground()).toBe("rgb(255, 255, 255)");
+  await page.getByRole("button", { name: "Switch between light and dark" }).click();
+  await expect.poll(ground).toBe("rgb(6, 10, 4)");
+  await page.goto("/signin");
+  expect(await ground()).toBe("rgb(6, 10, 4)");
+  await page.getByRole("button", { name: "Switch between light and dark" }).click();
+  await expect.poll(ground).toBe("rgb(255, 255, 255)");
+});
+
 test("the product works on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/signin");

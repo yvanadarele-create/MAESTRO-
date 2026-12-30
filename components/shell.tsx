@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { removeConversation, signOut } from "@/app/actions";
 import { Brand } from "./brand";
+import { ThemeSwitch } from "./theme";
 
 const sections = [
   { href: "/app/knowledge", label: "Knowledge", Icon: BookOpen },
@@ -57,6 +58,7 @@ export function Shell({ name, company, recent, children }: { name: string; compa
         </nav>
         <div className="me">
           <div><strong>{name}</strong><span>{company}</span></div>
+          <ThemeSwitch />
           <form action={signOut}><button className="icon-btn" aria-label="Sign out" title="Sign out"><LogOut size={18} /></button></form>
         </div>
       </aside>

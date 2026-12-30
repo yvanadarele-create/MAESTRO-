@@ -23,10 +23,10 @@ export function CompanyProfile({ org }: { org: { name: string; industry: string;
   );
 }
 
-export function InviteForm({ canInviteAdmins }: { canInviteAdmins: boolean }) {
+export function InviteForm({ canInviteAdmins, emails }: { canInviteAdmins: boolean; emails: boolean }) {
   return (
     <div style={narrow}>
-      <Form action={invite} submit="Create invitation link" busy="Creating…">
+      <Form action={invite} submit={emails ? "Email invitation" : "Create invitation link"} busy="One moment…">
         {(v) => (
           <>
             <Field label="Email" name="email" type="email" required autoComplete="off" defaultValue={v.email} />

@@ -3,9 +3,9 @@
 import { requestAccess } from "./actions";
 import { Field, Form } from "@/components/form";
 
-export function AccessForm() {
+export function AccessForm({ siteKey }: { siteKey?: string }) {
   return (
-    <Form action={requestAccess} submit="Get Early Access" busy="Sending…" hideWhenDone>
+    <Form action={requestAccess} submit="Get Early Access" busy="Sending…" hideWhenDone siteKey={siteKey}>
       {(v) => (
         <>
           <Field label="Name" name="name" autoComplete="name" required maxLength={100} defaultValue={v.name} />
