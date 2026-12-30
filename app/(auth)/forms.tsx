@@ -3,8 +3,6 @@
 import { forgotPassword, joinCompany, resetPassword, signIn, signInWithGoogle, signUp, startCompany } from "@/app/actions";
 import { Field, Form } from "@/components/form";
 
-const code = (v: Record<string, string>) => <Field label="Early-access code" name="code" required autoComplete="off" defaultValue={v.code} hint="We give this code to each company we invite. It isn't sent automatically." />;
-
 export function GoogleButton({ next }: { next?: string }) {
   return (
     <form action={signInWithGoogle} className="google">
@@ -37,7 +35,7 @@ export function SignInForm({ next, siteKey }: { next?: string; siteKey?: string 
   );
 }
 
-export function SignUpForm({ needsCode, invite, email, verify, siteKey }: { needsCode?: boolean; invite?: string; email?: string; verify: boolean; siteKey?: string }) {
+export function SignUpForm({ invite, email, verify, siteKey }: { invite?: string; email?: string; verify: boolean; siteKey?: string }) {
   const create = invite ? "Create account and join" : "Create account";
   return (
     <Form action={signUp} submit={(s) => (verify && s.step !== "code" ? "Email me a code" : create)} busy="One moment…" siteKey={siteKey}>
@@ -50,7 +48,6 @@ export function SignUpForm({ needsCode, invite, email, verify, siteKey }: { need
               <>
                 <p>We sent a 6-digit code to <strong>{v.email}</strong>. If it isn&apos;t there in a minute, check your spam folder.</p>
                 <input type="hidden" name="email" value={v.email} />
-                {v.code && <input type="hidden" name="code" value={v.code} />}
                 <Field key="otp" label="Code from the email" name="otp" inputMode="numeric" autoComplete="one-time-code" required maxLength={9} autoFocus />
               </>
             ) : (
@@ -63,7 +60,6 @@ export function SignUpForm({ needsCode, invite, email, verify, siteKey }: { need
                 <Field label="Password" name="password" type="password" autoComplete="new-password" required minLength={10} hint="At least 10 characters." />
               </>
             )}
-            {needsCode && !entering && code(v)}
             {entering && <div><button className="link" name="resend" value="1" formNoValidate>Send a new code</button></div>}
           </>
         );
@@ -93,14 +89,11 @@ export function ResetForm({ token }: { token: string }) {
   );
 }
 
-export function CompanyForm({ needsCode }: { needsCode: boolean }) {
+export function CompanyForm() {
   return (
     <Form action={startCompany} submit="Set up a new company" busy="Setting up…">
       {(v) => (
-        <>
-          <Field label="Company" name="company" autoComplete="organization" required defaultValue={v.company} />
-          {needsCode && code(v)}
-        </>
+        <Field label="Company" name="company" autoComplete="organization" required defaultValue={v.company} />
       )}
     </Form>
   );

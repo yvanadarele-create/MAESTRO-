@@ -22,7 +22,6 @@ async function askForCode(page: Page, email: string) {
   await page.goto("/signup");
   await ready(page);
   await page.getByLabel("Work email").fill(email);
-  await page.getByLabel("Early-access code").fill("opening-night");
   await page.getByRole("button", { name: "Email me a code" }).click();
   await expect(page.getByLabel("Code from the email")).toBeVisible();
 }
@@ -102,7 +101,6 @@ test("a failed email is reported", async ({ page }) => {
   await page.goto("/signup");
   await ready(page);
   await page.getByLabel("Work email").fill("undeliverable@example.com");
-  await page.getByLabel("Early-access code").fill("opening-night");
   await page.getByRole("button", { name: "Email me a code" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "couldn't send the email" })).toBeVisible();
 });

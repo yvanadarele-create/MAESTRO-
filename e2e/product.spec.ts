@@ -11,21 +11,16 @@ test("a company signs up, asks about its documents and works as a team", async (
   page.on("pageerror", (e) => problems.push(e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/status of (4|5)/.test(m.text())) problems.push(m.text()); });
 
-  await test.step("sign-up needs the early-access code", async () => {
+  await test.step("anyone can create an account", async () => {
     await page.goto("/app");
     await expect(page).toHaveURL(/signin/);
     await page.goto("/signup");
     await page.getByLabel("Your name").fill("Rosa Diaz");
     await page.getByLabel("Company").fill("Northfield Builders");
     await page.getByLabel("Work email").fill("rosa@example.com");
-    await page.getByLabel("Password").fill(password);
-    await page.getByLabel("Early-access code").fill("guess");
-    await page.getByRole("button", { name: "Create account" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "code isn't valid" })).toBeVisible();
-    await expect(page.getByLabel("Company")).toHaveValue("Northfield Builders");
+    await expect(page.getByLabel(/code/i)).toHaveCount(0);
     await shot(page, "signup");
     await page.getByLabel("Password").fill(password);
-    await page.getByLabel("Early-access code").fill("opening-night");
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByRole("heading", { name: "What do you need, Rosa?" })).toBeVisible();
     await shot(page, "chat-empty");
@@ -188,7 +183,7 @@ test("the server refuses strangers and other sites", async ({ request }) => {
   expect(await (await request.get("/api/health")).json()).toEqual({ ok: true });
 });
 
-test("early access can be requested from the website, on any screen", async ({ page }) => {
+test("the website leads to sign-up and takes messages, on any screen", async ({ page }) => {
   await page.goto("/");
   for (const [name, width, height] of [["desktop", 1440, 900], ["tablet", 820, 1100], ["phone", 390, 844]] as const) {
     await page.setViewportSize({ width, height });
@@ -196,11 +191,13 @@ test("early access can be requested from the website, on any screen", async ({ p
     await page.waitForTimeout(900);
     if (shots) await page.screenshot({ path: `${shots}/land-${name}.png`, fullPage: true });
   }
-  await page.getByRole("link", { name: "Get Early Access" }).click();
+  await page.getByRole("link", { name: "Create your account" }).first().click();
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+  await page.goto("/");
   await page.getByLabel("Name").fill("Ana Cruz");
   await page.getByLabel("Work email").fill("ana@example.com");
   await page.getByLabel("Company").fill("Cruz Homes");
-  await page.getByRole("button", { name: "Get Early Access" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByText("We'll be in touch by email.")).toBeVisible();
 });
 

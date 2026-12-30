@@ -42,11 +42,4 @@ export const env = {
     const secret = process.env.TURNSTILE_SECRET_KEY ?? "";
     return { siteKey: (secret && process.env.TURNSTILE_SITE_KEY) || undefined, secret, verifyUrl: process.env.TURNSTILE_VERIFY_URL || "https://challenges.cloudflare.com/turnstile/v0/siteverify" };
   },
-  /** In production, sign-up stays closed unless there is an early-access code or it is opened on purpose. */
-  get signup(): { mode: "open" | "closed" | "code"; code: string } {
-    const code = process.env.EARLY_ACCESS_CODE;
-    if (code) return { mode: "code", code };
-    const open = process.env.NODE_ENV !== "production" || process.env.SIGNUP_OPEN === "true";
-    return { mode: open ? "open" : "closed", code: "" };
-  },
 };

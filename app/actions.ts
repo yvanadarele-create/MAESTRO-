@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
-import { acceptInvite, codeAccepted, createCompany, createInvite, findInvite } from "@/lib/accounts";
+import { acceptInvite, createCompany, createInvite, findInvite } from "@/lib/accounts";
 import { record } from "@/lib/activity";
 import { auth } from "@/lib/auth";
 import { deleteConversation } from "@/lib/conversations";
@@ -42,9 +42,6 @@ function parse<T extends z.ZodType>(schema: T, form: FormData): { data: z.infer<
   return result.success ? { data: result.data } : { error: kept(form, result.error.issues[0].message) };
 }
 
-/** Limited across everyone, because a guesser can pretend to come from many addresses. */
-const codeOk = async (code = "") => (env.signup.mode !== "code" || (await allow("signup-code", 200, 3600))) && codeAccepted(code);
-
 export async function requestAccess(_: FormState, form: FormData): Promise<FormState> {
   // People never see this field; automated senders fill it in.
   if (form.get("website")) return { ok: "Thank you. We'll be in touch by email." };
@@ -53,9 +50,9 @@ export async function requestAccess(_: FormState, form: FormData): Promise<FormS
   if (!(await allow(`access:${await clientIp()}`, 5, 3600))) return kept(form, "Too many requests from this network. Try again in an hour.");
   if (!(await isHuman(form))) return kept(form, NOT_HUMAN);
   const d = p.data;
-  const added = await pool.query("insert into early_access (email, name, company, need) values ($1, $2, $3, $4) on conflict (email) do nothing", [d.email, d.name, d.company, d.need]);
-  if (added.rowCount && env.email.ready && env.email.notify) {
-    await trySendEmail({ to: env.email.notify, replyTo: d.email, subject: `Early access request from ${d.company}`, lines: [`${d.name} at ${d.company} asked for early access.`, `Email: ${d.email}`, d.need || "They left no message."] });
+  await pool.query("insert into early_access (email, name, company, need) values ($1, $2, $3, $4) on conflict (email) do update set need = right(concat_ws(E'\\n\\n', nullif(early_access.need, ''), nullif(excluded.need, '')), 5000)", [d.email, d.name, d.company, d.need]);
+  if (env.email.ready && env.email.notify) {
+    await trySendEmail({ to: env.email.notify, replyTo: d.email, subject: `Message from ${d.company}`, lines: [`${d.name} at ${d.company} wrote to you from the MAESTRO website.`, `Email: ${d.email}`, d.need || "They left no message."] });
   }
   return { ok: "Thank you. We'll be in touch by email." };
 }
@@ -115,9 +112,9 @@ export async function resetPassword(_: FormState, form: FormData): Promise<FormS
  * details. The account is created only once the code is right, so nobody can claim someone else's address.
  */
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
-  const first = parse(z.object({ email, invite: z.string().optional(), code: z.string().max(200).optional() }), form);
+  const first = parse(z.object({ email, invite: z.string().optional() }), form);
   if (!("data" in first)) return first.error;
-  const { email: address, invite: token, code } = first.data;
+  const { email: address, invite: token } = first.data;
   const verify = env.email.ready;
   const entering = verify && form.has("otp");
   const again = (error: string): FormState => ({ ...kept(form, error), step: entering ? "code" : undefined });
@@ -127,7 +124,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     const invite = await findInvite(token);
     if (!invite) return again("This invitation has expired or was already used. Ask for a new one.");
     if (invite.email !== address) return again(`This invitation is for ${invite.email}. Use that address.`);
-  } else if (!(await codeOk(code))) return again("This early-access code isn't valid.");
+  }
 
   if (verify && (!entering || form.has("resend"))) {
     if (!entering && !(await isHuman(form))) return again(NOT_HUMAN);
@@ -163,10 +160,9 @@ export async function startCompany(_: FormState, form: FormData): Promise<FormSt
   const user = await getUser();
   if (!user) return SIGNED_OUT;
   if (await getMember()) redirect("/app");
-  const p = parse(z.object({ company: companyName, code: z.string().max(200).optional() }), form);
+  const p = parse(z.object({ company: companyName }), form);
   if (!("data" in p)) return p.error;
   if (!(await allow(`signup:${await clientIp()}`, 10, 3600))) return kept(form, TOO_MANY);
-  if (!(await codeOk(p.data.code))) return kept(form, "This early-access code isn't valid.");
   await createCompany(user.id, p.data.company);
   redirect("/app");
 }
