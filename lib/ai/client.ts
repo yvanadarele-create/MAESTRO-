@@ -21,7 +21,8 @@ export function explain(err: unknown): string {
     return "MAESTRO's AI access isn't set up correctly. Ask your administrator to check the API key.";
   }
   if (err instanceof Anthropic.RateLimitError) return "MAESTRO is handling a lot of requests right now. Wait a minute and try again.";
-  if (err instanceof Anthropic.APIError && err.type === "billing_error") {
+  // An account without credit is refused as an invalid request, and only the message tells it apart.
+  if (err instanceof Anthropic.APIError && (err.type === "billing_error" || /credit balance/i.test(err.message))) {
     return "MAESTRO's AI account has a billing problem. Ask your administrator to check it.";
   }
   if (err instanceof Anthropic.APIConnectionError || err instanceof Anthropic.InternalServerError) {
