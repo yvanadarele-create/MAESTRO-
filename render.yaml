@@ -36,8 +36,6 @@ projects:
                 generateValue: true
               - key: ANTHROPIC_API_KEY
                 sync: false
-              - key: EARLY_ACCESS_CODE
-                sync: false
               # Each pair switches on once both values are set. See the README for where to get them.
               - key: BREVO_API_KEY
                 sync: false

@@ -6,7 +6,6 @@ const env = {
   APP_URL: "http://localhost:3100",
   ANTHROPIC_BASE_URL: "http://127.0.0.1:4010",
   ANTHROPIC_API_KEY: "test",
-  EARLY_ACCESS_CODE: "opening-night",
 };
 
 // The same product with email, Google and the bot check switched on.

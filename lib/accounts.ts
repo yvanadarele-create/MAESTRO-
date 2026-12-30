@@ -1,18 +1,9 @@
 import "server-only";
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { record } from "./activity";
 import { asMember, withInvite, type Role, type Who } from "./db";
-import { env } from "./env";
 
-const sha256 = (value: string) => createHash("sha256").update(value).digest();
-export const hashToken = (token: string) => sha256(token).toString("hex");
-
-export function codeAccepted(given: string): boolean {
-  const gate = env.signup;
-  if (gate.mode === "open") return true;
-  if (gate.mode === "closed") return false;
-  return timingSafeEqual(sha256(given.trim()), sha256(gate.code));
-}
+export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export async function createCompany(userId: string, name: string): Promise<Who> {
   const who: Who = { orgId: randomUUID(), userId, role: "owner" };

@@ -7,7 +7,7 @@ import { env } from "./env";
 
 // Of Better Auth's HTTP routes, only Google's return address is mounted (app/api/auth/callback/google).
 // Everything else goes through app/actions.ts, which adds the limits, codes and bot check. A person who
-// arrives through Google still needs an invitation or the early-access code to get into a company.
+// arrives through Google then sets up a company or accepts an invitation.
 export const auth = betterAuth({
   database: pool,
   secret: env.authSecret,

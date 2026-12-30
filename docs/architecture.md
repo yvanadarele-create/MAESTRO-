@@ -30,7 +30,7 @@ Browser ── pages and server actions ─┐
 
 **Files live in the database.** They share its isolation and backups. Past a few gigabytes, move the bytes to object storage by changing `document_file` reads and writes in `lib/documents.ts`.
 
-**Accounts use Better Auth, without its public routes.** All sign-up goes through `app/actions.ts`, which checks the early-access code or invitation first.
+**Accounts use Better Auth, without its public routes.** All sign-up goes through `app/actions.ts`, which applies the limits and the bot check first.
 
 ## Safeguards against misleading documents
 

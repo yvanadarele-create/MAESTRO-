@@ -48,7 +48,7 @@ export default function Landing() {
               <h1>We give your business a brain.</h1>
               <p>MAESTRO connects your company&apos;s knowledge, tools and workflows, so your team can find information, simplify operations and get more work done with AI.</p>
               <div className="ctas">
-                <a className="btn" href="#early-access">Get Early Access</a>
+                <Link className="btn" href="/signup">Create your account</Link>
                 <a className="more" href="#how">Explore MAESTRO</a>
               </div>
             </div>
@@ -102,16 +102,16 @@ export default function Landing() {
           </Lantern>
         </section>
 
-        <section id="early-access" className="join wrap">
+        <section id="contact" className="join wrap">
           <div>
             <h2>Bring your business together with MAESTRO.</h2>
-            <p>We are opening MAESTRO to a small number of companies first. Tell us who you are and what takes up your time.</p>
+            <p><Link href="/signup">Create your account</Link> and start with your own documents today. If you would rather talk first, tell us what takes up your time.</p>
             <img className="to-dark" src="/brain.webp" alt="" width={756} height={1260} loading="lazy" />
             <img className="to-light" src="/brain-dark.webp" alt="" width={756} height={1260} loading="lazy" />
           </div>
           <div>
             <AccessForm siteKey={env.turnstile.siteKey} />
-            <p className="hint">We use these details only to contact you about early access.</p>
+            <p className="hint">We use these details only to reply to you.</p>
           </div>
         </section>
       </main>
