@@ -254,17 +254,23 @@ export async function createScene(canvas: HTMLCanvasElement) {
   // A material follows its own reflection strength only when it holds the reflections itself.
   for (const m of [white, ...signal.glass]) m.envMap = scene.environment;
 
-  let dark = false, wide = true, width = 1, height = 1;
+  let dark = false, wide = true, width = 1, height = 1, sharp = 0, count = 0;
   const middle = new Vector3(), from = new Vector3();
   return {
     size(w: number, h: number) {
       width = w; height = h; wide = w / h > 1;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, wide ? 1.75 : 2));
+      renderer.setPixelRatio([Math.min(devicePixelRatio, wide ? 1.75 : 2), 1, 0.7][sharp]);
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.fov = wide ? 30 : 46;
       // The words sit left on a computer and below on a phone, so the scene moves out of their way.
       camera.setViewOffset(w, h, wide ? -w * 0.2 : 0, wide ? 0 : h * 0.21, w, h);
+    },
+    /** 0 is the best picture. 1 and 2 are for slower computers. */
+    quality(level: number) {
+      renderer.setPixelRatio([Math.min(devicePixelRatio, wide ? 1.75 : 2), 1, 0.7][level]);
+      renderer.setSize(width, height, false);
+      sharp = level;
     },
     theme(isDark: boolean) {
       dark = isDark;
@@ -324,6 +330,8 @@ export async function createScene(canvas: HTMLCanvasElement) {
         figure.rotation.y = (1 - s) * 6 + Math.sin(time * beat + i) * 0.4;
         figure.scale.setScalar(ease(0, 0.4, go) * 1.12);
       });
+      // Shadows cost the most, so on a slower computer they follow every third picture.
+      renderer.shadowMap.autoUpdate = sharp === 0 || count++ % 3 === 0;
       renderer.render(scene, camera);
     },
     dispose() {
