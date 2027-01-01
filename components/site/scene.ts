@@ -7,6 +7,9 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 const OLIVE = "#5a6a17", GOLD = "#f2c558", NAVY = "#14213d", NEON = "#b4ff39";
+/** Everything that moves by itself repeats after this many seconds, so that the recorded version (scripts/film.mjs) has no visible seam. */
+export const LOOP = 8;
+const beat = (Math.PI * 2) / LOOP;
 const ease = (a: number, b: number, x: number) => MathUtils.smoothstep(x, a, b);
 const floors = 5, storey = 0.52, top = floors * storey, rest = top + 0.94;
 
@@ -76,7 +79,7 @@ function veinMaterial(signal: Signal, inside: boolean) {
       .replace("#include <color_fragment>", "float line = 1. - smoothstep(.60, .74, vFold);\nif (line < .02) discard;\ndiffuseColor = vec4(gold * .55, line);")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = 1.;")
       .replace("#include <emissivemap_fragment>", `
-        float wave = pow(fract(vFar * 1.5 - time * .32), 6.);
+        float wave = pow(fract(vFar * 1.5 - time * ${3 / LOOP}), 6.);
         vec3 hue = mix(neon, gold, smoothstep(-.35, .45, vAt.z + vAt.y * .4));
         totalEmissiveRadiance += (hue * (.8 + dark * .7) + neon * wave * power * 1.6) * ${inside ? ".45" : "1."};`);
   };
@@ -286,18 +289,18 @@ export async function createScene(canvas: HTMLCanvasElement) {
       camera.lookAt(0, view("aim") + (wide ? 0 : 0.42 * (1 - ease(0, 0.6, progress))), 0);
 
       const landed = ease(0.15, 0.95, progress), freed = ease(0.95, 1.25, progress), swing = (1 - landed) * 0.05;
-      middle.set(Math.sin(time * 0.8) * swing, MathUtils.lerp(4.02, rest, landed), Math.cos(time * 0.63) * swing);
+      middle.set(Math.sin(time * beat) * swing, MathUtils.lerp(4.02, rest, landed), Math.cos(time * beat) * swing);
       mind.position.copy(middle);
       // Mostly in profile, the way the logo shows it.
-      brain.rotation.y = angle - 1.3 + Math.sin(time * 0.25) * 0.12;
-      spark.position.set(Math.cos(time * 0.9) * 1.42, 0, Math.sin(time * 0.9) * 1.42);
+      brain.rotation.y = angle - 1.3 + Math.sin(time * beat) * 0.24;
+      spark.position.set(Math.cos(time * beat) * 1.42, 0, Math.sin(time * beat) * 1.42);
       const grip = MathUtils.lerp(middle.y + 0.84, high - 0.45, freed);
       hook.position.set(middle.x * (1 - freed), grip, middle.z * (1 - freed));
       cable.position.set(hook.position.x / 2, (grip + high) / 2, hook.position.z / 2);
       cable.scale.y = high - grip - 0.07;
 
       signal.time.value = time;
-      glow.scale.setScalar(1.7 + Math.sin(time * 1.4) * 0.12);
+      glow.scale.setScalar(1.7 + Math.sin(time * beat * 2) * 0.12);
       const fed = ease(1.3, 1.9, progress) * (1 - ease(2.3, 2.7, progress));
       signal.power.value = 0.55 + landed * 0.35 + fed * 0.9;
       lights.forEach((light, i) => { const on = ease(0.9 + (floors - i) * 0.05, 1.1 + (floors - i) * 0.05, progress); light.emissiveIntensity = Math.max(dark ? 0.12 : 0, on * 0.95); light.color.set(on > 0.3 ? "#6f9a12" : dark ? "#26351a" : "#d9ddc8"); });
@@ -308,7 +311,7 @@ export async function createScene(canvas: HTMLCanvasElement) {
         if (!paper.visible) return;
         const turn = i * 2.4 + flight * 2.6, r = 0.35 + (1 - flight) ** 0.8 * (2.1 + own * 1.1);
         paper.position.set(middle.x + Math.cos(turn) * r, middle.y + Math.sin(i * 1.7) * 1.5 * (1 - flight), middle.z + Math.sin(turn) * r);
-        paper.rotation.set(Math.sin(i + time * 0.5) * 0.6, -turn + 1.57 + Math.sin(i) * 0.7, Math.cos(i * 2 + time * 0.4) * 0.4);
+        paper.rotation.set(Math.sin(i + time * beat) * 0.6, -turn + 1.57 + Math.sin(i) * 0.7, Math.cos(i * 2 + time * beat) * 0.4);
         paper.scale.setScalar(ease(0, 0.15, flight) * (1 - ease(0.72, 1, flight)) * 1.1);
       });
       agents.forEach(({ figure, end }, i) => {
@@ -317,8 +320,8 @@ export async function createScene(canvas: HTMLCanvasElement) {
         from.set(end.x * 0.5, middle.y - 0.3, 0.9);
         figure.position.lerpVectors(from, end, s);
         figure.position.z += Math.sin(s * Math.PI) * 0.9;
-        figure.position.y += go === 1 ? Math.abs(Math.sin(time * 2.2 + i * 1.3)) * 0.018 : 0;
-        figure.rotation.y = (1 - s) * 6 + Math.sin(time * 0.7 + i) * 0.4;
+        figure.position.y += go === 1 ? Math.abs(Math.sin(time * beat * 3 + i * 1.3)) * 0.018 : 0;
+        figure.rotation.y = (1 - s) * 6 + Math.sin(time * beat + i) * 0.4;
         figure.scale.setScalar(ease(0, 0.4, go) * 1.12);
       });
       renderer.render(scene, camera);

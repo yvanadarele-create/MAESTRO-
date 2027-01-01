@@ -22,6 +22,11 @@
 .story.flat .story-view { background: url("/brain.webp") 86% 70% / auto 84% no-repeat; }
 [data-theme="dark"] .build h3 { background: var(--lift); }
 [data-theme="dark"] .story.flat .story-view { background-image: url("/brain-dark.webp"); }
+.land .story.filmed .story-view { background: radial-gradient(closest-side, var(--glow), transparent) 118% 40% / 78% 100% no-repeat; }
+.story.flat canvas { display: none; }
+.film, .film video { position: absolute; inset: 0; width: 100%; height: 100%; }
+.film video { object-fit: cover; opacity: 0; transition: opacity .7s; }
+.film video.on { opacity: 1; }
 .step { position: relative; display: flex; align-items: center; min-height: 130svh; padding-top: 30svh; pointer-events: none; }
 .step.first { min-height: 100svh; padding-top: 4rem; }
 .step > div { width: min(100%, 36rem); pointer-events: auto; }
@@ -105,6 +110,7 @@
   .land-nav > a:last-of-type { margin-left: auto; }
   .story-view { background-position: 50% 0; background-size: 150% 70%; }
   .story.flat .story-view { background-position: 50% 9svh; background-size: auto 46%; }
+  .film video { inset: 2svh 0 auto; height: 56svh; object-position: 72% 50%; mask-image: linear-gradient(#000 82%, transparent); }
   .step { align-items: flex-end; }
   .step > div { margin-inline: calc(-1 * var(--pad)); width: 100vw; padding: 4rem var(--pad) clamp(1.2rem, 4svh, 2.6rem); background: linear-gradient(transparent, var(--ground) 4rem); }
   .step h1 { font-size: clamp(2.7rem, 12vw, 5rem); }
