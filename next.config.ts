@@ -20,10 +20,16 @@ const policy = (scripts = "", frames = "") => [
 const config: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["pg", "unpdf", "mammoth"],
-  /** On an address MAESTRO has left, sends every visitor to the new one. The health check stays, or the old host would restart the site. */
+  /**
+   * MAESTRO has one address. Vercel gives each deployment several more, and an old host keeps its own (MOVED_TO): all of them send visitors to the one address.
+   * The health check stays everywhere, or an old host would restart the site.
+   */
   async redirects() {
-    const to = process.env.MOVED_TO;
-    return to ? [{ source: "/:path((?!api/health).*)", destination: `${to}/:path`, permanent: false }] : [];
+    const old = process.env.MOVED_TO, main = process.env.VERCEL_ENV === "production" && process.env.APP_URL;
+    const rule = { source: "/:path((?!api/health).*)", permanent: false };
+    if (old) return [{ ...rule, destination: `${old}/:path` }];
+    if (main) return [{ ...rule, destination: `${new URL(main).origin}/:path`, missing: [{ type: "host", value: new URL(main).hostname.replaceAll(".", "\\.") }] }];
+    return [];
   },
   async headers() {
     return [{
