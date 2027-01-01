@@ -252,3 +252,24 @@ test("the product works on a phone", async ({ page }) => {
   await shot(page, "phone-knowledge");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
+
+// Each of these once left a still picture on the website.
+for (const [name, options, freeze] of [
+  ["Windows has its animations switched off", { reducedMotion: "reduce" }, () => {}],
+  ["the browser can't draw 3D", {}, () => { HTMLCanvasElement.prototype.getContext = () => null; }],
+  ["the graphics card gives up", {}, () => { setTimeout(() => document.querySelector("canvas")?.dispatchEvent(new Event("webglcontextlost")), 4000); }],
+] as const) test(`the 3D scene keeps moving when ${name}`, async ({ browser }) => {
+  const page = await browser.newPage({ ...options, viewport: { width: 1366, height: 768 } });
+  await page.addInitScript(freeze);
+  await page.goto("/");
+  await expect(page.locator(name.startsWith("Windows") ? ".story.ready, .story.filmed" : ".story.filmed")).toBeVisible({ timeout: 20_000 });
+  const look = () => page.screenshot({ clip: { x: 700, y: 100, width: 600, height: 600 } });
+  await page.waitForTimeout(1500); // past the fade-in
+  for (let i = 0, before = await look(); i < 3; i++) {
+    await page.waitForTimeout(700);
+    const after = await look();
+    expect(after.equals(before)).toBe(false);
+    before = after;
+  }
+  await page.close();
+});
