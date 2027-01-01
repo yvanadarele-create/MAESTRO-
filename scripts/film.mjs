@@ -24,7 +24,7 @@ async function open(theme) {
   await page.goto(`http://localhost:${server.address().port}/`);
   const loop = await page.evaluate(async ([w, h, dark]) => {
     const { createScene, LOOP } = await import("/scene.js");
-    window.scene = await createScene(document.querySelector("canvas"));
+    window.scene = await createScene(document.querySelector("canvas"), true);
     window.scene.size(w, h);
     window.scene.theme(dark);
     return LOOP;

@@ -253,21 +253,32 @@ test("the product works on a phone", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
+/** Lets the real scene run on a test machine, which has no graphics card, with a clock that hides how slow that is. */
+const drawable = () => {
+  const ask = WebGL2RenderingContext.prototype.getParameter, frame = requestAnimationFrame.bind(window);
+  let time = 0;
+  WebGL2RenderingContext.prototype.getParameter = function (name) { return name === 0x9246 ? "A graphics card" : ask.call(this, name); };
+  window.requestAnimationFrame = (run) => frame(() => run((time += 33)));
+};
+
 // Each of these once left a still picture on the website, or scenes that faded into each other.
-for (const [name, options, freeze] of [
-  ["Windows has its animations switched off", { reducedMotion: "reduce" }, () => {}],
-  ["the browser can't draw 3D", {}, () => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) { return kind === "2d" ? get.call(this, kind, ...rest as []) : null; } as typeof get; }],
-  ["the graphics card gives up", {}, () => { setTimeout(() => document.querySelector("canvas")?.dispatchEvent(new Event("webglcontextlost")), 4000); }],
+for (const [name, options, real] of [
+  ["Windows has its animations switched off", { reducedMotion: "reduce" }, true],
+  ["there is no graphics card", {}, false],
+  ["the graphics card gives up", {}, true],
 ] as const) test(`the 3D scene follows the scroll and never stands still when ${name}`, async ({ browser }) => {
-  const page = await browser.newPage({ ...options, viewport: { width: 1366, height: 768 } });
-  await page.addInitScript(freeze);
+  test.setTimeout(90_000);
+  const page = await browser.newPage({ ...options, viewport: { width: 800, height: 500 } });
+  if (real) await page.addInitScript(drawable);
   await page.goto("/");
-  await expect(page.locator(name.startsWith("Windows") ? ".story.ready, .story.filmed" : ".story.filmed")).toBeVisible({ timeout: 20_000 });
-  const look = () => page.screenshot({ clip: { x: 700, y: 100, width: 600, height: 600 } });
+  if (real) await expect(page.locator(".story.ready")).toBeVisible({ timeout: 30_000 });
+  if (name.endsWith("gives up")) await page.evaluate(() => document.querySelector("canvas")!.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
+  if (!name.startsWith("Windows")) await expect(page.locator(".story.filmed")).toBeVisible({ timeout: 30_000 });
+  const look = () => page.screenshot({ clip: { x: 400, y: 80, width: 400, height: 400 } });
   await page.waitForTimeout(1500); // past the fade-in
   // At rest, then after each small scroll between the first two steps.
   for (let i = 0, before = await look(); i < 7; i++) {
-    if (i > 2) await page.mouse.wheel(0, 150);
+    if (i > 2) await page.mouse.wheel(0, 100);
     await page.waitForTimeout(700);
     const after = await look();
     expect(after.equals(before)).toBe(false);

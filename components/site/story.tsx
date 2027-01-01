@@ -42,11 +42,11 @@ export function Story({ children }: { children: React.ReactNode }) {
         frame = 0;
         // Too slow to look smooth: draw it simpler, and at last play the recording. The first pictures don't count, they prepare the scene.
         if (last && level < 3) gaps.push(now - last);
-        if (gaps.length === 20) {
-          const usual = gaps.slice(5).sort((a, b) => a - b)[7];
+        if (gaps.length === 15 || (gaps.length > 5 && gaps.reduce((a, b) => a + b) > 1500)) {
+          const sorted = gaps.slice(3).sort((a, b) => a - b), usual = sorted[sorted.length >> 1];
           gaps = [];
           if (usual < 40) level = 3; // smooth enough, stop measuring
-          else if (level === 2 || usual > 250) return void film();
+          else if (level === 2 || usual > 120) return void film();
           else scene.quality(++level);
         }
         const gap = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60, to = progress(el);

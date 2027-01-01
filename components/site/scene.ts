@@ -126,8 +126,12 @@ const views: View[] = [
   { angle: -0.3, height: 2.9, distance: 9.6, aim: 1.95 },
 ];
 
-export async function createScene(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+/** Fails without a graphics card, unless slow is fine: a processor alone would take the whole page down with it. */
+export async function createScene(canvas: HTMLCanvasElement, slow = false) {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, failIfMajorPerformanceCaveat: !slow });
+  const gl = renderer.getContext(), named = gl.getExtension("WEBGL_debug_renderer_info");
+  // Some browsers let the processor draw without saying so.
+  if (!slow && named && /swiftshader|llvmpipe|basic render|software/i.test(gl.getParameter(named.UNMASKED_RENDERER_WEBGL))) { renderer.dispose(); throw new Error("No graphics card"); }
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
