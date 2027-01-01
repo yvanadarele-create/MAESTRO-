@@ -46,6 +46,8 @@ Neon's own role skips the rules that keep companies apart. With `DATABASE_ROLE` 
 
 Vercel's free Hobby plan is for personal, non-commercial use. Move to Pro before charging customers.
 
+MAESTRO has one public address, `APP_URL`. Vercel gives each deployment several more, and on production they all send visitors to that one, so nobody lands on a different link.
+
 To send visitors from an old address to a new one, set `MOVED_TO` on the old site, for example `https://www.example.com`, and deploy it again.
 
 ### Email, Google and the bot check
