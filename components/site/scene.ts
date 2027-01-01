@@ -126,8 +126,12 @@ const views: View[] = [
   { angle: -0.3, height: 2.9, distance: 9.6, aim: 1.95 },
 ];
 
-export async function createScene(canvas: HTMLCanvasElement) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+/** Fails without a graphics card, unless slow is fine: a processor alone would take the whole page down with it. */
+export async function createScene(canvas: HTMLCanvasElement, slow = false) {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, failIfMajorPerformanceCaveat: !slow });
+  const gl = renderer.getContext(), named = gl.getExtension("WEBGL_debug_renderer_info");
+  // Some browsers let the processor draw without saying so.
+  if (!slow && named && /swiftshader|llvmpipe|basic render|software/i.test(gl.getParameter(named.UNMASKED_RENDERER_WEBGL))) { renderer.dispose(); throw new Error("No graphics card"); }
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
@@ -254,17 +258,23 @@ export async function createScene(canvas: HTMLCanvasElement) {
   // A material follows its own reflection strength only when it holds the reflections itself.
   for (const m of [white, ...signal.glass]) m.envMap = scene.environment;
 
-  let dark = false, wide = true, width = 1, height = 1;
+  let dark = false, wide = true, width = 1, height = 1, sharp = 0, count = 0;
   const middle = new Vector3(), from = new Vector3();
   return {
     size(w: number, h: number) {
       width = w; height = h; wide = w / h > 1;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, wide ? 1.75 : 2));
+      renderer.setPixelRatio([Math.min(devicePixelRatio, wide ? 1.75 : 2), 1, 0.7][sharp]);
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.fov = wide ? 30 : 46;
       // The words sit left on a computer and below on a phone, so the scene moves out of their way.
       camera.setViewOffset(w, h, wide ? -w * 0.2 : 0, wide ? 0 : h * 0.21, w, h);
+    },
+    /** 0 is the best picture. 1 and 2 are for slower computers. */
+    quality(level: number) {
+      renderer.setPixelRatio([Math.min(devicePixelRatio, wide ? 1.75 : 2), 1, 0.7][level]);
+      renderer.setSize(width, height, false);
+      sharp = level;
     },
     theme(isDark: boolean) {
       dark = isDark;
@@ -324,6 +334,8 @@ export async function createScene(canvas: HTMLCanvasElement) {
         figure.rotation.y = (1 - s) * 6 + Math.sin(time * beat + i) * 0.4;
         figure.scale.setScalar(ease(0, 0.4, go) * 1.12);
       });
+      // Shadows cost the most, so on a slower computer they follow every third picture.
+      renderer.shadowMap.autoUpdate = sharp === 0 || count++ % 3 === 0;
       renderer.render(scene, camera);
     },
     dispose() {
